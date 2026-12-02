@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="referrer" content="no-referrer"><meta name="color-scheme" content="dark"><meta name="robots" content="noindex,nofollow">
-<title>QuantBot · 模拟交易工作台</title>
+<title>QuantBot · 合约交易工作台</title>
 <style>:root {
   color-scheme: dark;
   --bg: #0e1114;
@@ -292,6 +292,17 @@ select {
   margin: -7px 0 15px;
   color: var(--soft);
   font-size: 12px;
+}
+.research-links {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+  margin: 0 0 14px;
+  font-size: 13px;
+}
+.research-links .minor {
+  border-radius: 5px;
 }
 .quote-cell { white-space: pre-line; font-variant-numeric: tabular-nums; }
 .stale-quote { color: var(--red); }
@@ -1368,12 +1379,14 @@ footer {
 #map-details{margin:12px 0}#map-details .access-map{border:0}
 #demo-toggle[aria-checked=true]{color:var(--lime);border-color:#6a8551;background:#22301e}
 #demo-toggle{white-space:nowrap}.demo-note{font-size:13px;color:var(--soft)}
+.demo-note:not(:empty){display:inline-block;margin:8px 12px 0 0}
+#workbench-root[data-account=live] .simtag,#workbench-root [data-environment=live][aria-pressed=true]{color:#ffcb91;border-color:#936947;background:#36271e}
 #ledger-dialog{color:var(--ink);background:var(--bg);width:min(94vw,1360px);max-height:90vh;border:1px solid var(--stroke);border-radius:9px;padding:16px}
 #ledger-dialog::backdrop{background:#070a0dcd}#ledger-dialog form{display:flex;justify-content:flex-end}
 </style></head><body>
 <div id="gate">
-  <header class="top"><div class="shell toprow"><span class="brand"><i class="logo" aria-hidden="true"><b></b><b></b><b></b><b></b></i>QuantBot</span><div class="conn"><span class="simtag">模拟账户</span></div></div></header>
-  <main class="login-shell"><section class="access-form" aria-label="账户访问"><div id="auth-slot"></div><p id="notice" role="status">正在连接模拟账户…</p>
+  <header class="top"><div class="shell toprow"><span class="brand"><i class="logo" aria-hidden="true"><b></b><b></b><b></b><b></b></i>QuantBot</span><div class="conn"><span class="simtag">合约工作台</span></div></div></header>
+  <main class="login-shell"><section class="access-form" aria-label="账户访问"><div id="auth-slot"></div><p id="notice" role="status">正在连接账户服务…</p>
       <button class="form-action minor" hidden id="retry">重新连接</button><button class="form-action minor" hidden id="cancel">返回账户</button></section></main>
 </div><div id="workbench-root" hidden></div>
 <template id="stage-map"><section class="access-map" aria-label="策略工作流">
@@ -1422,7 +1435,7 @@ footer {
             <option value="year">全年</option>
           </select></label
         >
-        <label>交易策略<select id="scanMinutes" aria-label="交易策略" disabled>
+        <label>新挂牌模型<select id="scanMinutes" aria-label="交易策略" disabled>
           <option value="">正在读取策略</option>
         </select></label>
         <label id="responseModelBox" hidden>反应确认<select id="responseModel" aria-label="反应确认">
@@ -1430,15 +1443,20 @@ footer {
             <option value="commodity_half">能源金属弱确认 · 风险减半</option>
         </select></label>
         <label id="speedBox">回放速度<select id="speed" aria-label="回放速度"></select></label>
-        <button type="button" class="minor" id="demo-toggle"
-        role="switch" aria-checked="false" disabled>正在读取模拟盘开关</button><div class="play">
+        <div class="seg" role="group" aria-label="币安账户">
+        <button type="button" data-environment="test" aria-pressed="true">模拟盘</button>
+        <button type="button" data-environment="live" aria-pressed="false">正式盘</button></div>
+        <button type="button" class="minor" id="demo-toggle" role="switch" aria-checked="false" disabled>正在读取开关</button><div class="play">
           <span id="status" class="state">连接中</span
           ><button id="primary" class="primary" disabled>启动</button
           ><button id="reset" class="minor" disabled>重置</button>
         </div>
       </section>
-      <span class="demo-note" id="switch-message" role="status"></span><p id="modeNote" class="mode-note" hidden></p>
-      <a class="minor" id="referenceReport" href="/research/baseline/" hidden>研究基准与逐笔回放 ↗</a>
+      <span class="demo-note" id="gate-reason"></span><span class="demo-note" id="switch-message" role="status"></span><p id="modeNote" class="mode-note" hidden></p>
+      <nav class="research-links" id="researchLinks" aria-label="历史回放报告" hidden>
+        <a class="minor" id="referenceReport" href="/research/baseline/">定版回放报告 ↗</a>
+        <a id="previousReport" href="/research/21373/" hidden>原版对照 · 21,373.49 U ↗</a>
+      </nav>
       <a id="archiveUpgrade" class="alert" href="http://127.0.0.1:8776/" target="_blank" rel="noopener" hidden>打开带保护单的工作台 ↗</a>
       <div id="errorBox" class="alert" role="status" hidden></div>
       <section class="panel workflow" id="flow">
@@ -1534,16 +1552,16 @@ footer {
       <details id="exchangePanel" class="panel scan-panel">
         <summary><span class="panel-title"><h2>币安订单执行</h2></span><span id="exchangeScope">读取执行状态</span></summary>
         <div class="scan-content">
-          <p class="scan-cadence">币安模拟盘返回成交回执后显示订单号。跳过的信号可以在备注中查看原因。</p>
+          <p class="scan-cadence">执行器按策略计划提交订单。交易所确认的当前保护单见下方持仓。</p>
           <p id="exchangeHealth" class="scan-cadence" role="status"></p>
-          <div class="table-scroll"><table><thead><tr><th>币安订单号</th><th>合约</th><th>体系</th><th>订单状态</th><th>数量</th><th>保护止损</th><th>止盈</th><th>备注</th></tr></thead><tbody id="exchangeRows"></tbody></table></div>
+          <div class="table-scroll"><table><thead><tr><th>币安订单号</th><th>合约</th><th>体系</th><th>订单状态</th><th>数量</th><th>计划止损</th><th>计划止盈</th><th>备注</th></tr></thead><tbody id="exchangeRows"></tbody></table></div>
           <p id="exchangeEmpty" class="empty">等待首个策略信号</p>
         </div>
       </details>
       <section class="overview" id="account">
         <article class="panel chartbox">
           <div class="panel-title">
-            <h2>币安模拟盘账户</h2>
+            <h2>币安账户</h2>
             <span class="unit">总净值 · USDT</span>
             <div class="chart-switch">
               <button data-series="equity" aria-pressed="true">净值</button
@@ -1569,7 +1587,7 @@ footer {
         </article>
         <aside class="panel books">
           <div class="panel-title">
-            <h2>策略信号账本</h2>
+            <h2>共用策略信号账本</h2>
             <span class="booknum" id="bookCount"></span>
           </div>
           <div id="books"></div>
@@ -1596,10 +1614,11 @@ footer {
                 <th>数量</th>
                 <th>入场价</th>
                 <th>标记价</th>
-                <th>保护止损</th>
+                <th>交易所止损</th><th>策略计划止损</th>
                 <th>占用保证金</th>
                 <th>未实现盈亏</th>
-                <th>止盈方式</th>
+                <th title="未实现盈亏 ÷ 持仓初始保证金">持仓 ROI</th>
+                <th>交易所止盈</th><th>策略计划止盈</th>
                 <th>下次复核 / 委托到达 UTC</th>
               </tr>
             </thead>
@@ -1930,6 +1949,17 @@ select {
   margin: -7px 0 15px;
   color: var(--soft);
   font-size: 12px;
+}
+.research-links {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+  margin: 0 0 14px;
+  font-size: 13px;
+}
+.research-links .minor {
+  border-radius: 5px;
 }
 .quote-cell { white-space: pre-line; font-variant-numeric: tabular-nums; }
 .stale-quote { color: var(--red); }
@@ -3003,7 +3033,7 @@ footer {
       <div class="pagehead"><div>
         <p class="crumb">币安 USDⓈ-M 永续合约 · 策略信号账本</p>
         <h1>策略保护单账本</h1>
-        <p class="subtitle">此账本按 1,000 U 生成策略信号。币安模拟盘的余额、实际成交和持仓显示在工作台。</p>
+        <p class="subtitle">此账本按 1,000 U 生成共用策略信号。两套币安账户各自的余额、成交和持仓显示在工作台。</p>
       </div><div class="clock"><span>账本读取时间 · UTC</span><time id="readTime">—</time></div></div>
       <div class="alert" id="warning" role="status" hidden></div>
       <div class="metrics" aria-label="保护概况">
@@ -3050,6 +3080,8 @@ const encode64 = bytes => btoa(String.fromCharCode(...bytes)).replaceAll("+","-"
 
 let verifier = "";
 let monitoring = false;
+let environment = "test", refreshAccount;
+const accountLabel = () => environment === "live" ? "正式盘" : "模拟盘";
 
 function initWorkflow() {
   const stages = [
@@ -3057,12 +3089,12 @@ function initWorkflow() {
     ["Analyst","因子分析","⌁","#b598e5",2,1,"east"],
     ["Brain","信号决策","◇","#f0b276",3,1,"south"],
     ["Risk","仓位风控","⬡","#d99bb9",3,2,"west"],
-    ["Executor","模拟执行","⇢","#83cda2",2,2,"west"],
+    ["Executor","订单执行","⇢","#83cda2",2,2,"west"],
     ["Ledger","共用账本","≡","#aebac4",1,2,""],
   ];
   const common = [
-    ["策略信号、可用保证金和当前持仓","符合仓位预算的模拟委托"],
-    ["模拟委托、合约规格和币安公开行情","模拟成交、撤单及保护单记录"],
+    ["策略信号、可用保证金和当前持仓","符合仓位预算的委托"],
+    ["策略委托、合约规格和币安公开行情","对应账户的成交、撤单及保护单记录"],
     ["两个体系的持仓、成交、资金费和费用","账户净值、已用保证金和可用余额"],
   ];
   const descriptions = {
@@ -3116,11 +3148,11 @@ function initWorkflow() {
   return state=>{
     const stage = stages[selected][0];
     const latest = state.stages?.[book+"|"+stage]?.latest;
-    const orders = state.demo.recent.filter(r=>r.book===book || (book==="crypto" && r.book==="mature"));
+    const orders = state.demo.recent.filter(r=>r.book===book || (book==="crypto" && ["mature","hype"].includes(r.book)));
     const row = orders[0];
     let value = latest ? [latest.symbol,latest.message].filter(Boolean).join(" · ") : "本次监控尚无此节点事件";
-    if (stage==="Executor") value = row ? [row.symbol, row.order_id ? "币安订单 "+row.order_id : "委托意向", row.note || row.phase].join(" · ") : "尚无该体系的币安模拟盘委托";
-    if (stage==="Ledger") value = state.demo.asof ? "币安模拟账户权益 "+state.account.equity.toFixed(2)+" USDT · 可用 "+state.account.available.toFixed(2)+" USDT" : "等待币安账户";
+    if (stage==="Executor") value = row ? [row.symbol, row.order_id ? "币安订单 "+row.order_id : "委托意向", row.note || row.phase].join(" · ") : "尚无该体系的币安"+accountLabel()+"委托";
+    if (stage==="Ledger") value = state.demo.asof ? "币安"+accountLabel()+"权益 "+state.account.equity.toFixed(2)+" USDT · 可用 "+state.account.available.toFixed(2)+" USDT" : "等待币安账户";
     el("stage-activity").textContent=value;
   };
 }
@@ -3137,7 +3169,7 @@ async function openForm(mode="login") {
   if (proof !== verifier) return;
   const frame = document.createElement("iframe");
   frame.id = "auth-frame";
-  frame.title = "模拟账户身份验证";
+  frame.title = "工作台身份验证";
   frame.referrerPolicy = "no-referrer";
   frame.setAttribute("sandbox","allow-same-origin allow-scripts allow-forms");
   frame.src = apiOrigin+"/"+mode+"?embed="+encodeURIComponent(challenge);
@@ -3171,7 +3203,11 @@ function showAccount() {
   el("password-link").onclick = ()=>openForm("password");
   el("map-details").append(el("stage-map").content.cloneNode(true));
   paintMap=initWorkflow();
-  el("demo-toggle").onclick=toggleDemo;
+  el("demo-toggle").onclick=toggleEntry;
+  for (const button of document.querySelectorAll("[data-environment]")) {
+    button.onclick=()=>selectAccount(button.dataset.environment);
+  }
+  showAccountLabels();
   el("protectedLedger").onclick=event=>{event.preventDefault();openLedger();};
   el("signout").onclick = async ()=>{
     try {
@@ -3181,10 +3217,43 @@ function showAccount() {
     } catch { el("signout").textContent="退出失败，点击重试"; }
   };
   monitoring = true;
-  watchAccount({render:renderDemo}, (path,options)=>{
+  watchAccount({render:renderAccountSnapshot,environment:()=>environment,label:accountLabel,onSwitch:refresh=>{refreshAccount=refresh;}}, (path,options)=>{
     if (!/^\/api\/(state|trace|scans)(\?|$)/.test(path)) throw Error("未知的工作台接口");
-    return protectedFetch("workbench/"+path.slice(5),options);
+    const route = new URL(path,location.origin);
+    route.searchParams.set("environment",environment);
+    return protectedFetch("workbench/"+route.pathname.slice(5)+route.search,options);
   });
+}
+
+function showAccountLabels(){
+  const root=el("workbench-root"), label=accountLabel();
+  root.dataset.account=environment;
+  root.querySelector(".simtag").textContent="币安"+label;
+  root.querySelector(".brand").setAttribute("aria-label","QuantBot "+label);
+  root.querySelector("h1").textContent=label+"交易工作台";
+  root.querySelector("#account h2").textContent="币安"+label+"账户";
+  for (const button of root.querySelectorAll("[data-environment]"))
+    button.setAttribute("aria-pressed",String(button.dataset.environment===environment));
+}
+
+function selectAccount(next){
+  if (!["test","live"].includes(next) || next===environment) return;
+  environment=next;
+  latestState=null;
+  showAccountLabels();
+  const toggle=el("demo-toggle");
+  toggle.disabled=true;
+  toggle.setAttribute("aria-checked","false");
+  toggle.textContent="正在读取"+accountLabel()+"开关";
+  toggle.title="";
+  el("gate-reason").textContent="";
+  el("switch-message").textContent="";
+  el("exchangeRows").replaceChildren();
+  el("exchangeEmpty").hidden=false;
+  el("exchangeEmpty").textContent="等待"+accountLabel()+"委托记录";
+  for (const id of ["stage-activity","exchangeHealth","exchangeScope","scanScope","scanCadence"])
+    el(id).textContent="正在读取"+accountLabel()+"数据…";
+  refreshAccount();
 }
 
 async function protectedFetch(route, options={}) {
@@ -3198,40 +3267,47 @@ async function protectedFetch(route, options={}) {
   return response;
 }
 
-let latestState, paintMap, pendingGate=false, gateBarrier=0, ledgerRoot;
+let latestState, paintMap, ledgerRoot;
+const pendingGates=new Set(), confirmedGates=new Map();
 const phases={reserved:"已预留，等待到场",new:"待提交",opening:"待成交确认",protecting:"挂保护单",active:"持仓中",closing:"平仓中",closed:"已平仓",skipped:"跳过",conflict:"待对账"};
-function renderDemo(s){
+function renderAccountSnapshot(s){
   latestState=s;
   paintMap(s);
-  const d=s.demo, enabled=d.gate.enabled, toggle=el("demo-toggle");
-  if (d.gate.changed>=gateBarrier && !pendingGate) {
-    toggle.disabled=false;
-    toggle.setAttribute("aria-checked",String(enabled));
-    toggle.textContent=enabled?"模拟盘新开仓 · 已开启":"模拟盘新开仓 · 已暂停";
-  }
+  const d=s.demo, toggle=el("demo-toggle"), receipt=confirmedGates.get(environment);
+  const gate = receipt && receipt.changed>d.gate.changed ? receipt : d.gate;
+  const blocked = environment==="live" && !gate.enabled ? d.entry_block_reason || (d.status!=="running" ? "正式盘执行器尚未就绪" : "") : "";
+  toggle.disabled=Boolean(blocked) || pendingGates.has(environment);
+  toggle.setAttribute("aria-checked",String(gate.enabled));
+  toggle.textContent=accountLabel()+"新开仓 · "+(gate.enabled?"已开启":"已暂停");
+  toggle.title=blocked;
+  el("gate-reason").textContent=blocked;
   const age=Date.now()-d.asof;
   el("exchangeScope").textContent=({running:"监听策略信号",waiting:"等待交易所",stale:"执行器心跳过期",off:"执行器关闭"}[d.status]||d.status);
   const review=d.mature_review && d.mature_review.day===s.mature_scan?.day ? d.mature_review.result : "";
   el("exchangeHealth").textContent=[d.error,d.asof?"币安账户更新 "+new Date(d.asof).toISOString().slice(11,19)+" UTC":"尚无账户快照",age>60000?"账户数据待更新":"",review].filter(Boolean).join(" · ");
   el("exchangeRows").replaceChildren(...d.recent.map(r=>{
     const tr=document.createElement("tr");
-    const bookName={crypto:"加密 · 新挂牌",mature:"加密 · 成熟币",commodity:"能源与金属"}[r.book] || r.book;
-    for (const v of [r.order_id||"—",r.symbol,bookName,phases[r.phase]||r.phase,r.filled??"—",r.stop,r.target??"策略动态退出",r.note||"—"]) tr.insertCell().textContent=v;
+    const bookName={crypto:"加密 · 新挂牌",mature:"加密 · 成熟币",hype:"加密 · HYPE",commodity:"能源与金属"}[r.book] || r.book;
+    for (const v of [r.order_id||"—",r.symbol,bookName,phases[r.phase]||r.phase,r.filled??"—",r.stop??"—",r.target??"—",r.note||"—"]) tr.insertCell().textContent=v;
     return tr;
   }));
   el("exchangeEmpty").hidden=!!d.recent.length;
+  el("exchangeEmpty").textContent="尚无"+accountLabel()+"委托记录";
 }
-async function toggleDemo(){
-  if (pendingGate || !latestState) return;
-  const b=el("demo-toggle"), next=b.getAttribute("aria-checked")!=="true";
-  pendingGate=true; b.disabled=true;
+async function toggleEntry(){
+  const account=environment,b=el("demo-toggle");
+  if (b.disabled || pendingGates.has(account) || !latestState) return;
+  const next=b.getAttribute("aria-checked")!=="true";
+  pendingGates.add(account); b.disabled=true;
   try{
-    const r=await protectedFetch("demo-entry",{method:"POST",body:JSON.stringify({enabled:next}),signal:AbortSignal.timeout(20000)});
-    if(!r.ok) throw Error("HTTP "+r.status);
-    const gate=await r.json();gateBarrier=gate.changed;latestState.demo.gate=gate;
-    el("switch-message").textContent=next?"已允许新信号开仓":"已暂停新开仓，已有仓位继续执行风控和平仓";
-  }catch(e){el("switch-message").textContent="开关回执未确认，正在读取服务器状态 · "+e.message;}
-  finally{pendingGate=false;renderDemo(latestState);}
+    const r=await protectedFetch(account==="live"?"live-entry":"demo-entry",{method:"POST",body:JSON.stringify({enabled:next}),signal:AbortSignal.timeout(20000)});
+    const data=await r.json().catch(()=>null);
+    if(!r.ok) throw Error(data?.error || data?.reason || data?.message || "HTTP "+r.status);
+    if(typeof data?.enabled!=="boolean" || !Number.isFinite(data.changed)) throw Error("服务未返回可核对的开关状态");
+    confirmedGates.set(account,data);
+    if(environment===account) el("switch-message").textContent=accountLabel()+(data.enabled?"已允许新信号开仓":"已暂停新开仓，已有仓位继续执行风控和平仓");
+  }catch(e){if(environment===account) el("switch-message").textContent=accountLabel()+"开关操作未确认 · "+e.message;}
+  finally{pendingGates.delete(account);if(environment===account && latestState) renderAccountSnapshot(latestState);}
 }
 function openLedger(){
   const dialog=el("ledger-dialog");dialog.showModal();
@@ -3274,6 +3350,8 @@ init().catch(()=>showError("无法加载登录表单，请重新连接。"));
 function watchAccount(cloudDesk,fetch){
 'use strict';
 const cloudView = typeof cloudDesk !== 'undefined';
+const archiveRange = 'hype_full';
+const archiveLabel = '定版 + 原 HYPE 仓位';
 const $ = (id) => document.getElementById(id);
 const stages = [
   ['Scanner', '扫描', '◎', '#84b9f2'],
@@ -3467,6 +3545,7 @@ function controlBar() {
   const ranges = historyRanges(state, scanMinutes);
   range = availableRange(range, ranges);
   const live = mode === 'live';
+  const archive = !cloudView && !live && range === archiveRange;
   const protectedLive = state?.protected_live === true;
   const current = state?.status || 'ready',
     changed = mode !== state?.mode || (mode === 'history' && state?.range !== range) ||
@@ -3476,27 +3555,30 @@ function controlBar() {
   toggle('live', mode === 'live');
   $('rangeBox').hidden = mode === 'live';
   $('speedBox').hidden = mode === 'live';
-  $('responseModelBox').hidden = !state?.response_models;
+  $('responseModelBox').hidden = archive || !state?.response_models;
   $('earningsPanel').hidden = !state?.strategy_books?.includes('equity');
-  $('referenceReport').hidden = !state?.research_reference;
+  $('researchLinks').hidden = cloudView || !state?.research_reference;
   $('referenceReport').href = state?.optimization_baseline ? '/research/baseline/' : '/research/17039/';
-  text('referenceReport', (state?.optimization_baseline_label || '研究基准') + '与逐笔回放 ↗');
+  text('referenceReport', (state?.optimization_baseline_label || '研究基准') + ' · 回放报告 ↗');
+  $('previousReport').hidden = state?.previous_baseline_url !== '/research/21373/';
   $('responseModel').value = responseModel;
-  $('responseModel').disabled = live || busy;
+  $('responseModel').disabled = live || busy || archive;
   const choices = live && protectedLive ? strategyChoices(state).filter(([key]) => key === 'adaptive_short') : strategyChoices(state);
-  setOptions($('scanMinutes'), choices, entryModel);
+  setOptions($('scanMinutes'), archive ? [['adaptive_short', archiveLabel]] : choices, entryModel);
   for (const option of $('scanMinutes').options) option.disabled = !Object.hasOwn(entryVariants, option.value);
-  $('scanMinutes').disabled = busy || live || choices.length < 2;
+  $('scanMinutes').disabled = busy || live || archive || choices.length < 2;
   $('live').disabled = !state || busy;
   $('protectedLedger').href = protectedLive ? '/protection' : 'http://127.0.0.1:8782/';
   $('archiveUpgrade').hidden = !state || location.port === '8776' || protectedLive;
   if (state) {
-    const note = live
+    const note = archive
+      ? '共用 1,000 U，按历史时钟回放新挂牌、成熟币、能源金属与 HYPE 的归档净值和成交。'
+      : live
       ? (protectedLive
         ? '实时模拟账户运行空单动态减仓策略。策略和保护单撮合独立运行。'
         : '此旧会话使用临时账户。点击实时行情可查看持久模拟账户。')
       : (state.exit_monitor_mode === 'protected_replay' || protectedLive
-        ? '这里回放所选工作台策略。含新币与成熟币并持的完整组合请查看研究基准。'
+        ? '这里按所选模型回放。完整组合的历史成交见定版回放报告。'
         : '当前查看旧版回放档案。保护单账本显示独立的实时账户。');
     text('modeNote', note);
     $('modeNote').hidden = false;
@@ -3554,14 +3636,14 @@ function controlBar() {
     $('history').disabled = true;
     $('history').title = '多年历史回放可在本地工作台使用';
     $('rangeBox').hidden = $('speedBox').hidden = $('responseModelBox').hidden = true;
-    $('referenceReport').hidden = $('archiveUpgrade').hidden = $('primary').hidden = true;
+    $('archiveUpgrade').hidden = $('primary').hidden = true;
     $('live').disabled = true;
     setPressed($('history'), false);
     setPressed($('live'), true);
     $('protectedLedger').href = '#ledger-dialog';
     $('protectedLedger').removeAttribute('target');
     text('connection', connected ? '云端已连接' : networkError ? '连接中断' : '连接中');
-    text('modeNote', '加密与能源金属共用币安模拟盘 USDT 余额。暂停新开仓后，已有仓位继续执行止损和策略退出。');
+    text('modeNote', '当前查看币安' + cloudDesk.label() + '。新开仓开关只控制此账户，已有仓位继续由执行器管理。');
     $('modeNote').hidden = false;
     if (!connected) $('demo-toggle').disabled = true;
   }
@@ -3661,7 +3743,7 @@ function renderAccount() {
   $('posEmpty').hidden = Boolean(pos.length);
   text('posEmpty', !state ? '等待持仓数据' : positionBot ? '该体系当前空仓' : '当前空仓');
   if (cloudView) {
-    text('posScope', accountTime ? '币安模拟盘 · 最近同步 ' + utc(accountTime) + ' UTC' : '等待币安账户快照');
+    text('posScope', accountTime ? '币安' + cloudDesk.label() + ' · 最近同步 ' + utc(accountTime) + ' UTC' : '等待币安' + cloudDesk.label() + '账户快照');
     if (!state?.demo?.asof) text('posEmpty', '等待币安持仓数据');
   }
   const body = $('posBody');
@@ -3674,24 +3756,30 @@ function renderAccount() {
     const markText = protectedLive && finite(p.mark)
       ? price(p.mark) + (p.mark_stale ? ' · 旧报价' : '') + '\n' + (finite(p.mark_asof_ms) ? markTime.slice(11) + ' UTC' : '时间待确认')
       : price(p.mark);
+    const roi = finite(p.roi_pct) ? p.roi_pct : !cloudView && finite(p.unrealized) && p.margin > 0 ? 100 * p.unrealized / p.margin : null;
+    const exchangePrice = v => finite(v) ? price(v) : p.guards_checked === true ? '未见挂单' : '未核实';
     const parts = [
       p.symbol,
-      p.sleeve === 'mature' ? '加密 · 成熟币' : bots[p.bot] || p.bot,
+      p.sleeve === 'mature' ? '加密 · 成熟币' : p.sleeve === 'hype' ? '加密 · HYPE' : bots[p.bot] || p.bot,
       long ? '多' : '空',
       fmt(p.qty, Math.abs(p.qty) < 1 ? 6 : 3),
       price(p.entry),
       markText,
-      monitor ? price(monitor.stop) + ' · 已挂 ' + fmt(monitor.stop_qty, 5) : price(p.stop),
+      cloudView ? exchangePrice(p.stop) : monitor ? price(monitor.stop) + ' · 已挂 ' + fmt(monitor.stop_qty, 5) : price(p.stop),
+      ...(cloudView ? [price(p.planned_stop)] : []),
       fmt(p.margin),
       sign(p.unrealized),
-      (cloudView || p.bot === 'equity') && finite(p.target) ? '已挂目标价 ' + price(p.target) : exitRuleText(rule),
+      finite(roi) ? sign(roi) + '%' : '—',
+      cloudView ? exchangePrice(p.target) : p.bot === 'equity' && finite(p.target) ? '已挂目标价 ' + price(p.target) : exitRuleText(rule),
+      ...(cloudView ? [price(p.planned_target)] : []),
       rule ? utc(rule.pending_reason ? rule.arrival_ms : rule.next_review_ms) : '—',
     ];
     parts.forEach((v, i) => {
       const c = tr.cells[i] || tr.insertCell();
       setText(c, v);
       if (i === 2) color(c, long ? 1 : -1);
-      if (i === 8) color(c, p.unrealized);
+      if (i === (cloudView ? 9 : 8)) color(c, p.unrealized);
+      if (i === (cloudView ? 10 : 9)) color(c, roi);
       if (i === 5) {
         c.classList.toggle('quote-cell', protectedLive);
         c.classList.toggle('stale-quote', protectedLive && Boolean(p.mark_stale));
@@ -3700,7 +3788,7 @@ function renderAccount() {
         c.title = protectedLive ? source + ' · ' + markTime + ' UTC' + (p.mark_stale ? ' · 等待新报价' : '') : '';
       }
       if (i === 6) c.title = monitor?.stop_order_id || '';
-      if (i === 10) c.title = rule?.pending_reason ? '预计平仓委托到达时间' : '按策略时钟复核';
+      if (i === parts.length - 1) c.title = rule?.pending_reason ? '预计平仓委托到达时间' : '按策略时钟复核';
     });
   }
   while (body.rows.length > pos.length) body.deleteRow(-1);
@@ -3917,7 +4005,7 @@ function renderDiagram() {
       : '等待首个扫描事件',
   );
   text('flowMode', state ? (state.mode === 'live'
-    ? (state.protected_live ? '持久账户 · 实时行情' : '旧版临时会话') : '历史行情回放') : '等待行情');
+    ? (cloudView ? '共用策略信号 · 实时行情' : state.protected_live ? '持久账户 · 实时行情' : '旧版临时会话') : '历史行情回放') : '等待行情');
   const view = $('diagramViewport');
   $('canvasLeft').disabled = view.scrollLeft < 1;
   $('canvasRight').disabled = view.scrollLeft + view.clientWidth >= view.scrollWidth - 2;
@@ -4135,7 +4223,7 @@ async function readScans() {
     $('scanPrev').disabled = offset === 0;
     $('scanNext').disabled = offset + data.rows.length >= data.filtered;
     $('scanMsg').hidden = Boolean(data.rows.length);
-    text('scanMsg', data.total ? '本次筛选没有匹配的合约。' : '当前时钟尚无扫描记录。');
+    text('scanMsg', data.total ? '本次筛选没有匹配的合约。' : state.history_archive ? '当前窗口没有归档的观察记录。' : '当前时钟尚无扫描记录。');
   } catch (err) {
     if (req === scanRequest) {
       text('scanMsg', '读取清单失败 · ' + err.message);
@@ -4312,6 +4400,7 @@ function paintChart(now) {
   ctx.clearRect(0, 0, w, h);
   const view = chartView(now), points = chartPoints, empty = !view;
   $('chartEmpty').hidden = !empty;
+  text('chartEmpty', '等待账户' + (series === 'margin' ? '保证金' : '净值') + '数据');
   ctx.font = '10px Segoe UI, sans-serif';
   const left = 3,
     right = w - (w < 450 ? 49 : 60),
@@ -4481,6 +4570,10 @@ function apply(s, force) {
   text('scanCadence', cadence + (mature ? '成熟币每周重选，每日 UTC 00:00 用收盘日线确认突破。' : '') +
     '能源与金属合约在每日收盘后（UTC 00:00）判断。' +
     (s.response_model === 'commodity_half' ? '能源金属入场时复核最近一小时的量价，确认偏弱时将新单风险预算减半。' : ''));
+  if (s.history_archive) {
+    text('scanScope', '定版归档回放');
+    text('scanCadence', s.coverage_note || '只统计归档中可复核的观察记录。');
+  }
   if (initial || restart) resetScans();
   if ($('scanPanel').open && !scanBusy && s.clock !== scanClock && Date.now() - scanLastRead > 3500)
     readScans();
@@ -4499,6 +4592,7 @@ async function read(force = false) {
     if (!r.ok) throw Error('HTTP ' + r.status);
     const body = await r.json();
     if (request !== requestNumber) return;
+    if (cloudView && (body.environment || 'test') !== cloudDesk.environment()) throw Error('服务返回的账户环境与所选账户不符');
     apply(body, force);
   } catch (err) {
     if (request !== requestNumber) return;
@@ -4599,6 +4693,10 @@ $('scanNext').onclick = () => {
 };
 $('range').onchange = (e) => {
   range = e.target.value;
+  if (range === archiveRange) {
+    entryModel = 'adaptive_short';
+    responseModel = 'baseline';
+  }
   interacting = true;
   controlBar();
 };
@@ -4683,6 +4781,24 @@ new ResizeObserver(() => {
 }).observe($('diagram'));
 new ResizeObserver(drawChart).observe($('chartArea'));
 reducedMotion.addEventListener('change', () => { if (reducedMotion.matches) drawChart(); });
+if (cloudView) cloudDesk.onSwitch(() => {
+  ++pollEpoch;
+  ++requestNumber;
+  clearTimeout(pollHandle);
+  clearEvents();
+  resetScans();
+  state = null;
+  generation = null;
+  connected = false;
+  networkError = '';
+  actionError = '';
+  controlBar();
+  renderAccount();
+  renderDiagram();
+  renderEvents();
+  updateChart(false, true);
+  poll();
+});
 diagramInit();
 controlBar();
 renderAccount();
