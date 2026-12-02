@@ -1379,6 +1379,8 @@ footer {
 #map-details{margin:12px 0}#map-details .access-map{border:0}
 #demo-toggle[aria-checked=true]{color:var(--lime);border-color:#6a8551;background:#22301e}
 #demo-toggle{white-space:nowrap}.demo-note{font-size:13px;color:var(--soft)}
+.exit-plan-heading,.exit-plan-cell{text-align:left}
+.exit-plan-cell{min-width:12em;max-width:20em;white-space:pre-line;line-height:1.55;font-family:inherit}
 .demo-note:not(:empty){display:inline-block;margin:8px 12px 0 0}
 #workbench-root[data-account=live] .simtag,#workbench-root [data-environment=live][aria-pressed=true]{color:#ffcb91;border-color:#936947;background:#36271e}
 #ledger-dialog{color:var(--ink);background:var(--bg);width:min(94vw,1360px);max-height:90vh;border:1px solid var(--stroke);border-radius:9px;padding:16px}
@@ -1554,7 +1556,7 @@ footer {
         <div class="scan-content">
           <p class="scan-cadence">执行器按策略计划提交订单。交易所确认的当前保护单见下方持仓。</p>
           <p id="exchangeHealth" class="scan-cadence" role="status"></p>
-          <div class="table-scroll"><table><thead><tr><th>币安订单号</th><th>合约</th><th>体系</th><th>订单状态</th><th>数量</th><th>计划止损</th><th>计划止盈</th><th>备注</th></tr></thead><tbody id="exchangeRows"></tbody></table></div>
+          <div class="table-scroll"><table><thead><tr><th>币安订单号</th><th>合约</th><th>体系</th><th>订单状态</th><th>数量</th><th>计划止损</th><th>计划止盈 / 退出</th><th>备注</th></tr></thead><tbody id="exchangeRows"></tbody></table></div>
           <p id="exchangeEmpty" class="empty">等待首个策略信号</p>
         </div>
       </details>
@@ -1610,7 +1612,7 @@ footer {
               <tr>
                 <th>合约</th>
                 <th>体系</th>
-                <th>方向</th>
+                <th>方向</th><th class="exit-plan-heading">策略计划止盈 / 退出</th>
                 <th>数量</th>
                 <th>入场价</th>
                 <th>标记价</th>
@@ -1618,7 +1620,7 @@ footer {
                 <th>占用保证金</th>
                 <th>未实现盈亏</th>
                 <th title="未实现盈亏 ÷ 持仓初始保证金">持仓 ROI</th>
-                <th>交易所止盈</th><th>策略计划止盈</th>
+                <th>交易所止盈</th>
                 <th>下次复核 / 委托到达 UTC</th>
               </tr>
             </thead>
@@ -3217,7 +3219,7 @@ function showAccount() {
     } catch { el("signout").textContent="退出失败，点击重试"; }
   };
   monitoring = true;
-  watchAccount({render:renderAccountSnapshot,environment:()=>environment,label:accountLabel,onSwitch:refresh=>{refreshAccount=refresh;}}, (path,options)=>{
+  watchAccount({render:renderAccountSnapshot,environment:()=>environment,label:accountLabel,exitPlan:describeExitPlan,onSwitch:refresh=>{refreshAccount=refresh;}}, (path,options)=>{
     if (!/^\/api\/(state|trace|scans)(\?|$)/.test(path)) throw Error("未知的工作台接口");
     const route = new URL(path,location.origin);
     route.searchParams.set("environment",environment);
@@ -3270,6 +3272,55 @@ async function protectedFetch(route, options={}) {
 let latestState, paintMap, ledgerRoot;
 const pendingGates=new Set(), confirmedGates=new Map();
 const phases={reserved:"已预留，等待到场",new:"待提交",opening:"待成交确认",protecting:"挂保护单",active:"持仓中",closing:"平仓中",closed:"已平仓",skipped:"跳过",conflict:"待对账"};
+const levelFormat=new Intl.NumberFormat("en-US",{maximumSignificantDigits:10});
+function level(value){
+  return (typeof value==="number" || typeof value==="string") && Number.isFinite(Number(value)) && Number(value)>0 ? levelFormat.format(value) : "";
+}
+function describeExitPlan(row, isIntent=false){
+  const plan=isIntent ? null : row.exit_plan;
+  const book=plan?.kind ?? row.sleeve ?? row.book;
+  const side=Number(row.side);
+  let text="", time=null, clockLabel="";
+  const details=[];
+  if (book==="external" || book==="其他持仓") return {text:"外部持仓，无本策略退出计划"};
+  if (book==="unconfirmed") return {text:"策略归属待核实"};
+  const fixed=level(isIntent ? row.planned_target ?? row.target : row.planned_target);
+  const rule=plan?.rule ?? row.exit_monitor?.dynamic_exit;
+  if (fixed) text="固定止盈价 "+fixed;
+  else if (book==="mature") {
+    const threshold=level(side>0 ? plan?.next_low10 : side<0 ? plan?.next_high10 : null);
+    text=side>0 ? "日收盘跌破此前 10 个完整日最低价时平多" : side<0 ? "日收盘突破此前 10 个完整日最高价时平空" : "日收盘跌破此前 10 日最低价平多，突破此前 10 日最高价平空";
+    if (threshold) details.push("下次比较价 "+threshold);
+    if (level(plan?.last_close)) details.push("上次日收盘 "+level(plan.last_close));
+  } else if (book==="hype") {
+    text="逐笔成交价 ≥ 上一根 15 分钟 K 线的开高低收均价，延后 10 秒提交平仓";
+    if (level(plan?.reference)) details.push("参考价 "+level(plan.reference));
+  } else if (book==="crypto") {
+    const arm=level(rule?.arm_r)||"1.5", trigger=level(rule?.trigger_r)||"0.25";
+    text="按小时复核，净盈利峰值达到 "+arm+"R 后，回落至 "+trigger+"R 或更低时退出";
+    if (rule?.valid!==false && Number.isFinite(rule?.current_r)) details.push("当前 "+rule.current_r.toFixed(2)+"R");
+    if (rule?.valid!==false && Number.isFinite(rule?.peak_r)) details.push("峰值 "+rule.peak_r.toFixed(2)+"R");
+  } else if (book==="commodity") {
+    text="每 5 分钟复核，峰值收益达到初始止损幅度的 2 倍后，回吐 1.5 倍该幅度时退出";
+    if (rule?.armed===true && level(rule.guard_price)) details.push("回吐线 "+level(rule.guard_price));
+  } else return {text:isIntent ? "退出计划未提供" : "策略归属待核实"};
+  if (plan?.status==="waiting_data") details.push("等待策略观测");
+  const observedMs=book==="mature" ? plan?.last_decision_ms : book==="hype" ? plan?.reference_quarter_ms : rule?.asof_ms;
+  if (!fixed && Number.isFinite(observedMs) && observedMs>0) details.push((book==="hype" ? "参考时段 " : "最近观测 ")+new Date(observedMs).toISOString().slice(0,16).replace("T"," ")+" UTC");
+  const pending=plan ? plan.status==="pending" : Boolean(rule?.pending_reason);
+  if (pending) {
+    const reasons={rebound:"价格反弹",giveback:"利润回吐","10d_channel":"日线通道突破",risk_exit:"风险退出",stalled:"走势停滞",time:"到期",month_take:"月度退出",left_universe:"移出候选范围",announced_delisting:"临近下架"};
+    const reason=reasons[plan?.pending_reason ?? rule?.pending_reason];
+    details.push("待平仓"+(reason ? " · "+reason : ""));
+    time=plan?.arrival_ms ?? rule?.arrival_ms;
+    clockLabel="预计委托到达";
+  } else {
+    time=plan?.next_review_ms ?? rule?.next_review_ms;
+    clockLabel="下次复核";
+  }
+  if (details.length) text+="\n"+details.join(" · ");
+  return {text,time,clockLabel};
+}
 function renderAccountSnapshot(s){
   latestState=s;
   paintMap(s);
@@ -3288,7 +3339,9 @@ function renderAccountSnapshot(s){
   el("exchangeRows").replaceChildren(...d.recent.map(r=>{
     const tr=document.createElement("tr");
     const bookName={crypto:"加密 · 新挂牌",mature:"加密 · 成熟币",hype:"加密 · HYPE",commodity:"能源与金属"}[r.book] || r.book;
-    for (const v of [r.order_id||"—",r.symbol,bookName,phases[r.phase]||r.phase,r.filled??"—",r.stop??"—",r.target??"—",r.note||"—"]) tr.insertCell().textContent=v;
+    const fields=[r.order_id||"—",r.symbol,bookName,phases[r.phase]||r.phase,r.filled??"—",r.stop??"—",describeExitPlan(r,true).text,r.note||"—"];
+    for (const v of fields) tr.insertCell().textContent=v;
+    tr.cells[6].className="exit-plan-cell";
     return tr;
   }));
   el("exchangeEmpty").hidden=!!d.recent.length;
@@ -3752,6 +3805,7 @@ function renderAccount() {
     const long = Number(p.side) > 0 || ['long', 'buy', '多'].includes(String(p.side).toLowerCase());
     const monitor = p.exit_monitor;
     const rule = monitor?.dynamic_exit;
+    const plan = cloudView ? cloudDesk.exitPlan(p) : null;
     const markTime = utc(p.mark_asof_ms);
     const markText = protectedLive && finite(p.mark)
       ? price(p.mark) + (p.mark_stale ? ' · 旧报价' : '') + '\n' + (finite(p.mark_asof_ms) ? markTime.slice(11) + ' UTC' : '时间待确认')
@@ -3762,6 +3816,7 @@ function renderAccount() {
       p.symbol,
       p.sleeve === 'mature' ? '加密 · 成熟币' : p.sleeve === 'hype' ? '加密 · HYPE' : bots[p.bot] || p.bot,
       long ? '多' : '空',
+      ...(cloudView ? [plan.text] : []),
       fmt(p.qty, Math.abs(p.qty) < 1 ? 6 : 3),
       price(p.entry),
       markText,
@@ -3771,24 +3826,28 @@ function renderAccount() {
       sign(p.unrealized),
       finite(roi) ? sign(roi) + '%' : '—',
       cloudView ? exchangePrice(p.target) : p.bot === 'equity' && finite(p.target) ? '已挂目标价 ' + price(p.target) : exitRuleText(rule),
-      ...(cloudView ? [price(p.planned_target)] : []),
-      rule ? utc(rule.pending_reason ? rule.arrival_ms : rule.next_review_ms) : '—',
+      cloudView ? (finite(plan.time) && Number(plan.time)>0 ? plan.clockLabel + '\n' + utc(plan.time) : '—') :
+        rule ? utc(rule.pending_reason ? rule.arrival_ms : rule.next_review_ms) : '—',
     ];
     parts.forEach((v, i) => {
       const c = tr.cells[i] || tr.insertCell();
       setText(c, v);
       if (i === 2) color(c, long ? 1 : -1);
-      if (i === (cloudView ? 9 : 8)) color(c, p.unrealized);
-      if (i === (cloudView ? 10 : 9)) color(c, roi);
-      if (i === 5) {
+      if (cloudView && i === 3) c.className = 'exit-plan-cell';
+      if (i === (cloudView ? 10 : 8)) color(c, p.unrealized);
+      if (i === (cloudView ? 11 : 9)) color(c, roi);
+      if (i === (cloudView ? 6 : 5)) {
         c.classList.toggle('quote-cell', protectedLive);
         c.classList.toggle('stale-quote', protectedLive && Boolean(p.mark_stale));
         const source = p.mark_source === 'binance_premium_index' ? '币安公开标记价'
           : p.mark_source === 'strategy_snapshot' ? '最近策略快照' : '标记价';
         c.title = protectedLive ? source + ' · ' + markTime + ' UTC' + (p.mark_stale ? ' · 等待新报价' : '') : '';
       }
-      if (i === 6) c.title = monitor?.stop_order_id || '';
-      if (i === parts.length - 1) c.title = rule?.pending_reason ? '预计平仓委托到达时间' : '按策略时钟复核';
+      if (i === (cloudView ? 7 : 6)) c.title = monitor?.stop_order_id || '';
+      if (i === parts.length - 1) {
+        c.title = cloudView ? plan.clockLabel || '' : rule?.pending_reason ? '预计平仓委托到达时间' : '按策略时钟复核';
+        c.classList.toggle('quote-cell', cloudView);
+      }
     });
   }
   while (body.rows.length > pos.length) body.deleteRow(-1);
