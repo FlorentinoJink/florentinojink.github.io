@@ -1421,7 +1421,7 @@ footer {
           <h1>模拟交易工作台</h1>
         </div>
         <div class="clock">
-          <span id="clockLabel">回放时钟 · UTC</span><time id="clock">—</time>
+          <span id="clockLabel">回放时钟 · UTC+8</span><time id="clock">—</time>
         </div>
       </div>
       <section class="controls" aria-label="行情与扫描设置">
@@ -1523,7 +1523,7 @@ footer {
                   <th>体系</th>
                   <th>扫描结果</th>
                   <th>原因</th>
-                  <th>时间 · UTC</th>
+                  <th>时间 · UTC+8</th>
                   <th>事件</th>
                 </tr>
               </thead>
@@ -1621,7 +1621,7 @@ footer {
                 <th>未实现盈亏</th>
                 <th title="未实现盈亏 ÷ 持仓初始保证金">持仓 ROI</th>
                 <th>交易所止盈</th>
-                <th>下次复核 / 委托到达 UTC</th>
+                <th>下次复核 / 委托到达 UTC+8</th>
               </tr>
             </thead>
             <tbody id="posBody"></tbody>
@@ -3036,7 +3036,7 @@ footer {
         <p class="crumb">币安 USDⓈ-M 永续合约 · 策略信号账本</p>
         <h1>策略保护单账本</h1>
         <p class="subtitle">此账本按 1,000 U 生成共用策略信号。两套币安账户各自的余额、成交和持仓显示在工作台。</p>
-      </div><div class="clock"><span>账本读取时间 · UTC</span><time id="readTime">—</time></div></div>
+      </div><div class="clock"><span>账本读取时间 · UTC+8</span><time id="readTime">—</time></div></div>
       <div class="alert" id="warning" role="status" hidden></div>
       <div class="metrics" aria-label="保护概况">
         <article><h2>开放仓位</h2><strong id="positionCount">—</strong></article>
@@ -3054,7 +3054,7 @@ footer {
       <section class="panel ledger" id="positions">
         <div class="panel-title"><h2>持仓与动态退出</h2></div>
         <div class="table-scroll" tabindex="0" aria-label="持仓表可横向滚动"><table>
-          <thead><tr><th>合约 / 体系</th><th>方向 / 数量</th><th>入场价</th><th>保护性止损</th><th>动态退出状态</th><th>动态阈值 / 参考</th><th>下次复核 · UTC</th></tr></thead>
+          <thead><tr><th>合约 / 体系</th><th>方向 / 数量</th><th>入场价</th><th>保护性止损</th><th>动态退出状态</th><th>动态阈值 / 参考</th><th>下次复核 · UTC+8</th></tr></thead>
           <tbody id="positionRows"></tbody>
         </table></div>
         <p class="footnote">动态退出由策略在复核时判断。触发前，账本只列已接受的条件单。</p>
@@ -3062,19 +3062,33 @@ footer {
       <section class="panel ledger" id="active">
         <div class="panel-title"><h2>当前挂单</h2><span class="unit">只减仓</span></div>
         <div class="table-scroll" tabindex="0" aria-label="挂单表可横向滚动"><table>
-          <thead><tr><th>订单编号</th><th>合约 / 体系</th><th>类型</th><th>平仓方向</th><th>数量</th><th>触发价</th><th>状态</th><th>更新时间 · UTC</th></tr></thead>
+          <thead><tr><th>订单编号</th><th>合约 / 体系</th><th>类型</th><th>平仓方向</th><th>数量</th><th>触发价</th><th>状态</th><th>更新时间 · UTC+8</th></tr></thead>
           <tbody id="activeRows"></tbody>
         </table></div>
       </section>
       <section class="panel ledger" id="history">
         <div class="panel-title"><h2>订单历史</h2><span class="unit" id="limit"></span></div>
         <div class="table-scroll" tabindex="0" aria-label="历史订单表可横向滚动"><table>
-          <thead><tr><th>订单编号</th><th>合约 / 体系</th><th>类型</th><th>状态 / 成交原因</th><th>数量</th><th>触发价</th><th>成交价</th><th>成交或撤单 · UTC</th><th>成交入账观测 · UTC</th></tr></thead>
+          <thead><tr><th>订单编号</th><th>合约 / 体系</th><th>类型</th><th>状态 / 成交原因</th><th>数量</th><th>触发价</th><th>成交价</th><th>成交或撤单 · UTC+8</th><th>成交入账观测 · UTC+8</th></tr></thead>
           <tbody id="historyRows"></tbody>
         </table></div>
       </section>
     </main>
   </template><script type="module">
+'use strict';
+
+const beijingFormatter = new Intl.DateTimeFormat('sv-SE', {
+  timeZone: 'Asia/Shanghai',
+  year: 'numeric', month: '2-digit', day: '2-digit',
+  hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23',
+});
+
+function beijingTime(ms) {
+  const value = Number(ms);
+  const instant = new Date(value);
+  return value > 0 && Number.isFinite(instant.getTime()) ? beijingFormatter.format(instant) : '—';
+}
+
 const apiOrigin = "https://16.179.108.195";
 const el = id => document.getElementById(id);
 let token = "";
@@ -3306,7 +3320,7 @@ function describeExitPlan(row, isIntent=false){
   } else return {text:isIntent ? "退出计划未提供" : "策略归属待核实"};
   if (plan?.status==="waiting_data") details.push("等待策略观测");
   const observedMs=book==="mature" ? plan?.last_decision_ms : book==="hype" ? plan?.reference_quarter_ms : rule?.asof_ms;
-  if (!fixed && Number.isFinite(observedMs) && observedMs>0) details.push((book==="hype" ? "参考时段 " : "最近观测 ")+new Date(observedMs).toISOString().slice(0,16).replace("T"," ")+" UTC");
+  if (!fixed && Number.isFinite(observedMs) && observedMs>0) details.push((book==="hype" ? "参考时段 " : "最近观测 ")+beijingTime(observedMs).slice(0,16)+" UTC+8");
   const pending=plan ? plan.status==="pending" : Boolean(rule?.pending_reason);
   if (pending) {
     const reasons={rebound:"价格反弹",giveback:"利润回吐","10d_channel":"日线通道突破",risk_exit:"风险退出",stalled:"走势停滞",time:"到期",month_take:"月度退出",left_universe:"移出候选范围",announced_delisting:"临近下架"};
@@ -3335,7 +3349,7 @@ function renderAccountSnapshot(s){
   const age=Date.now()-d.asof;
   el("exchangeScope").textContent=({running:"监听策略信号",waiting:"等待交易所",stale:"执行器心跳过期",off:"执行器关闭"}[d.status]||d.status);
   const review=d.mature_review && d.mature_review.day===s.mature_scan?.day ? d.mature_review.result : "";
-  el("exchangeHealth").textContent=[d.error,d.asof?"币安账户更新 "+new Date(d.asof).toISOString().slice(11,19)+" UTC":"尚无账户快照",age>60000?"账户数据待更新":"",review].filter(Boolean).join(" · ");
+  el("exchangeHealth").textContent=[d.error,d.asof?"币安账户更新 "+beijingTime(d.asof).slice(11,19)+" UTC+8":"尚无账户快照",age>60000?"账户数据待更新":"",review].filter(Boolean).join(" · ");
   el("exchangeRows").replaceChildren(...d.recent.map(r=>{
     const tr=document.createElement("tr");
     const bookName={crypto:"加密 · 新挂牌",mature:"加密 · 成熟币",hype:"加密 · HYPE",commodity:"能源与金属"}[r.book] || r.book;
@@ -3483,11 +3497,6 @@ function sign(v, p = 2) {
   if (!finite(v)) return '—';
   const rounded = Number(Number(v).toFixed(p));
   return (rounded > 0 ? '+' : '') + fmt(rounded === 0 ? 0 : rounded, p);
-}
-function utc(v) {
-  if (!finite(v) || v <= 0) return '—';
-  const d = new Date(Number(v));
-  return Number.isNaN(d.getTime()) ? '—' : d.toISOString().replace('T', ' ').slice(0, 19);
 }
 function text(id, v) {
   setText($(id), v);
@@ -3750,10 +3759,10 @@ function renderAccount() {
     text(id, isSigned ? sign(v) : fmt(v));
     if (isSigned) color($(id), v);
   }
-  text('clockLabel', (state?.mode === 'live' ? '行情时钟' : '回放时钟') + ' · UTC');
-  text('clock', utc(state?.clock));
+  text('clockLabel', (state?.mode === 'live' ? '行情时钟' : '回放时钟') + ' · UTC+8');
+  text('clock', beijingTime(state?.clock));
   text('source', '数据源 · ' + (state?.source || '等待连接'));
-  text('heartbeat', '最近心跳 · ' + utc(state?.heartbeat) + ' UTC');
+  text('heartbeat', '最近心跳 · ' + beijingTime(state?.heartbeat) + ' UTC+8');
   const supportedBooks = state?.strategy_books || Object.keys(state?.books || {});
   text('bookCount', supportedBooks.length ? supportedBooks.length + ' 个体系' : '');
   for (const [id, name] of Object.entries(bots)) {
@@ -3790,13 +3799,13 @@ function renderAccount() {
   const protectedLive = state?.exit_monitor_mode === 'protected_live';
   const accountTime = a.valuation_ms ?? state?.account_asof_ms;
   const scope = protectedLive
-    ? '逐仓标记价按报价时间更新 · ' + (finite(accountTime) ? '账户估值 ' + utc(accountTime) + ' UTC' : '等待策略估值')
+    ? '逐仓标记价按报价时间更新 · ' + (finite(accountTime) ? '账户估值 ' + beijingTime(accountTime) + ' UTC+8' : '等待策略估值')
     : '按标记价格盯市';
   text('posScope', (positionBot ? bots[positionBot] + ' · ' : '') + scope);
   $('posEmpty').hidden = Boolean(pos.length);
   text('posEmpty', !state ? '等待持仓数据' : positionBot ? '该体系当前空仓' : '当前空仓');
   if (cloudView) {
-    text('posScope', accountTime ? '币安' + cloudDesk.label() + ' · 最近同步 ' + utc(accountTime) + ' UTC' : '等待币安' + cloudDesk.label() + '账户快照');
+    text('posScope', accountTime ? '币安' + cloudDesk.label() + ' · 最近同步 ' + beijingTime(accountTime) + ' UTC+8' : '等待币安' + cloudDesk.label() + '账户快照');
     if (!state?.demo?.asof) text('posEmpty', '等待币安持仓数据');
   }
   const body = $('posBody');
@@ -3806,9 +3815,9 @@ function renderAccount() {
     const monitor = p.exit_monitor;
     const rule = monitor?.dynamic_exit;
     const plan = cloudView ? cloudDesk.exitPlan(p) : null;
-    const markTime = utc(p.mark_asof_ms);
+    const markTime = beijingTime(p.mark_asof_ms);
     const markText = protectedLive && finite(p.mark)
-      ? price(p.mark) + (p.mark_stale ? ' · 旧报价' : '') + '\n' + (finite(p.mark_asof_ms) ? markTime.slice(11) + ' UTC' : '时间待确认')
+      ? price(p.mark) + (p.mark_stale ? ' · 旧报价' : '') + '\n' + (finite(p.mark_asof_ms) ? markTime.slice(11) + ' UTC+8' : '时间待确认')
       : price(p.mark);
     const roi = finite(p.roi_pct) ? p.roi_pct : !cloudView && finite(p.unrealized) && p.margin > 0 ? 100 * p.unrealized / p.margin : null;
     const exchangePrice = v => finite(v) ? price(v) : p.guards_checked === true ? '未见挂单' : '未核实';
@@ -3826,8 +3835,8 @@ function renderAccount() {
       sign(p.unrealized),
       finite(roi) ? sign(roi) + '%' : '—',
       cloudView ? exchangePrice(p.target) : p.bot === 'equity' && finite(p.target) ? '已挂目标价 ' + price(p.target) : exitRuleText(rule),
-      cloudView ? (finite(plan.time) && Number(plan.time)>0 ? plan.clockLabel + '\n' + utc(plan.time) : '—') :
-        rule ? utc(rule.pending_reason ? rule.arrival_ms : rule.next_review_ms) : '—',
+      cloudView ? (finite(plan.time) && Number(plan.time)>0 ? plan.clockLabel + '\n' + beijingTime(plan.time) : '—') :
+        rule ? beijingTime(rule.pending_reason ? rule.arrival_ms : rule.next_review_ms) : '—',
     ];
     parts.forEach((v, i) => {
       const c = tr.cells[i] || tr.insertCell();
@@ -3841,7 +3850,7 @@ function renderAccount() {
         c.classList.toggle('stale-quote', protectedLive && Boolean(p.mark_stale));
         const source = p.mark_source === 'binance_premium_index' ? '币安公开标记价'
           : p.mark_source === 'strategy_snapshot' ? '最近策略快照' : '标记价';
-        c.title = protectedLive ? source + ' · ' + markTime + ' UTC' + (p.mark_stale ? ' · 等待新报价' : '') : '';
+        c.title = protectedLive ? source + ' · ' + markTime + ' UTC+8' + (p.mark_stale ? ' · 等待新报价' : '') : '';
       }
       if (i === (cloudView ? 7 : 6)) c.title = monitor?.stop_order_id || '';
       if (i === parts.length - 1) {
@@ -4058,8 +4067,8 @@ function renderDiagram() {
     'flowLatest',
     events.length
       ? '最近活动 · ' +
-          utc(events.at(-1).time).slice(11) +
-          ' UTC · ' +
+          beijingTime(events.at(-1).time).slice(11) +
+          ' UTC+8 · ' +
           (events.at(-1).message || events.at(-1).kind || '')
       : '等待首个扫描事件',
   );
@@ -4084,9 +4093,9 @@ let visibleEventNodes = new Map();
 function eventButton(e) {
   const button = el('button', 'event');
   button.type = 'button';
-  const stamp = utc(e.time);
+  const stamp = beijingTime(e.time);
   const time = el('time', '', stamp.slice(11));
-  time.title = stamp + ' UTC';
+  time.title = stamp + ' UTC+8';
   const stage = stageOf(e);
   const badge = el('span', 'stagebadge', stage);
   badge.style.color = stages.find((s) => s[0] === stage)?.[3] || '';
@@ -4256,7 +4265,7 @@ async function readScans() {
           el('td', '', bots[row.bot] || '—'),
           el('td', 'decision ' + row.decision, scanNames[row.decision] || row.decision || '—'),
           el('td', 'reason', row.reason || '—'),
-          el('td', '', utc(row.time).slice(5, 16) || '—'),
+          el('td', '', beijingTime(row.time).slice(5, 16) || '—'),
         );
         const cell = el('td');
         if (row.trace) {
@@ -4331,7 +4340,7 @@ function renderDetail(e) {
   }
   box.append(
     el('h3', '', (e.symbol ? e.symbol + ' · ' : '') + (stageOf(e) || e.kind)),
-    el('small', '', utc(e.time) + ' UTC · ' + (bots[e.bot] || e.bot || '系统')),
+    el('small', '', beijingTime(e.time) + ' UTC+8 · ' + (bots[e.bot] || e.bot || '系统')),
     el('p', '', e.message || e.kind || ''),
   );
   if (id) {
@@ -4343,7 +4352,7 @@ function renderDetail(e) {
         'aria-pressed',
         String(role === stageOf(e) && x.time === e.time && x.kind === e.kind),
       );
-      b.title = utc(x.time) + ' · ' + (x.message || x.kind || role);
+      b.title = beijingTime(x.time) + ' · ' + (x.message || x.kind || role);
       b.onclick = () => {
         selected = x;
         renderDetail(x);
@@ -4367,7 +4376,7 @@ function renderDetail(e) {
   if (prev)
     addRaw(
       '上游记录 · ' + stageOf(prev),
-      { time: utc(prev.time), message: prev.message, data: prev.data },
+      { time: beijingTime(prev.time), message: prev.message, data: prev.data },
       false,
     );
   addRaw(
@@ -4527,7 +4536,7 @@ function paintChart(now) {
   ctx.fillStyle = grad;
   ctx.fill();
   ctx.restore();
-  const dateLabel = (t) => (tmax - tmin > 172800000 ? utc(t).slice(5, 10) : utc(t).slice(11, 16));
+  const dateLabel = (t) => (tmax - tmin > 172800000 ? beijingTime(t).slice(5, 10) : beijingTime(t).slice(11, 16));
   ctx.fillStyle = '#8e999e';
   ctx.fillText(dateLabel(tmin), left, h - 5);
   ctx.textAlign = 'right';
@@ -4541,7 +4550,7 @@ function paintChart(now) {
   const tip = $('chartTip');
   tip.hidden = !p;
   if (p) {
-    tip.textContent = utc(p.time).slice(5, 16) + ' UTC · ' + fmt(p[series]);
+    tip.textContent = beijingTime(p.time).slice(5, 16) + ' UTC+8 · ' + fmt(p[series]);
     tip.style.top = Math.max(0, y - 31) + 'px';
     tip.style.left = Math.max(0, Math.min(w - tip.offsetWidth, x - 36)) + 'px';
   }
@@ -4621,13 +4630,13 @@ function apply(s, force) {
     ? '加密合约每 ' + scanLabel(activeScanMinutes(s)) + ' 检查入场信号。' : '旧服务未报告加密扫描周期。');
   const mature = s.mature_scan;
   if (cloudView && mature?.day) {
-    const stamp = new Date(mature.day).toISOString().slice(0,10);
+    const stamp = beijingTime(mature.day).slice(0,16);
     const late = Date.now() - mature.heartbeat > 360000 || Date.now() - mature.day >= 86700000;
-    text('scanScope', '成熟币 '+mature.scanned+' 个 · 候选 '+mature.candidates+' 个 · '+stamp+' UTC'+
+    text('scanScope', '成熟币 '+mature.scanned+' 个 · 候选 '+mature.candidates+' 个 · '+stamp+' UTC+8'+
       (late ? ' · 待更新' : mature.status !== '运行中' ? ' · '+mature.status : ''));
   }
-  text('scanCadence', cadence + (mature ? '成熟币每周重选，每日 UTC 00:00 用收盘日线确认突破。' : '') +
-    '能源与金属合约在每日收盘后（UTC 00:00）判断。' +
+  text('scanCadence', cadence + (mature ? '成熟币每周重选，每日北京时间 08:00 用收盘日线确认突破。' : '') +
+    '能源与金属合约在每日收盘后（北京时间 08:00）判断。' +
     (s.response_model === 'commodity_half' ? '能源金属入场时复核最近一小时的量价，确认偏弱时将新单风险预算减半。' : ''));
   if (s.history_archive) {
     text('scanScope', '定版归档回放');
@@ -4881,7 +4890,6 @@ const reasons = {
 const workers = { online: '撮合运行中', idle: '空仓待命', catching_up: '正在补行情', degraded: '行情或账本受阻', unknown: '等待心跳' };
 const numberFormat = new Intl.NumberFormat('en-US', { maximumSignificantDigits: 10 });
 const number = (x) => Number.isFinite(x) ? numberFormat.format(x) : '—';
-const utc = (ms) => Number.isFinite(ms) ? new Date(ms).toISOString().slice(0, 19).replace('T', ' ') : '—';
 
 function cell(row, value, detail, style) {
   const node = row.insertCell();
@@ -4930,7 +4938,7 @@ function positionRow(row, p, stops) {
   const condition = d.valid === false ? '复核数据不足' : d.armed ? '回撤保护已启用' : '等待启动条件';
   const detail = d.pending_reason
     ? (reasons[d.pending_reason] ?? d.pending_reason) + (d.pending_order_id ? ' · 策略排队编号 ' + d.pending_order_id : '')
-    : '快照 ' + utc(d.asof_ms);
+    : '快照 ' + beijingTime(d.asof_ms);
   cell(row, d.pending_reason ? '已排队退出' : condition, detail);
   const values = [];
   if (Number.isFinite(d.arm_r)) values.push('启动 ' + number(d.arm_r) + 'R');
@@ -4948,7 +4956,7 @@ function positionRow(row, p, stops) {
       : '12 小时动能复核延后 1 小时');
   }
   cell(row, Number.isFinite(d.guard_price) ? '参考价 ' + number(d.guard_price) : '以扣费后 R 计算', values.join(' · '));
-  cell(row, utc(d.next_review_ms), Number.isFinite(d.arrival_ms) ? '预定执行 ' + utc(d.arrival_ms) : '');
+  cell(row, beijingTime(d.next_review_ms), Number.isFinite(d.arrival_ms) ? '预定执行 ' + beijingTime(d.arrival_ms) : '');
 }
 
 function orderRow(row, o, closed) {
@@ -4963,8 +4971,8 @@ function orderRow(row, o, closed) {
   cell(row, number(o.qty));
   cell(row, number(o.trigger));
   cell(row, closed ? number(o.fill_price) : states[o.status] ?? o.status);
-  cell(row, utc(o.updated_ms));
-  if (closed) cell(row, utc(o.fill_seen_ms));
+  cell(row, beijingTime(o.updated_ms));
+  if (closed) cell(row, beijingTime(o.fill_seen_ms));
 }
 
 function warn(lines) {
@@ -4988,12 +4996,12 @@ function render(data) {
   if (w.errors) {
     for (const [key, error] of Object.entries(w.errors).slice(0, 3)) warnings.push(key + ' · ' + error);
   }
-  $('readTime').textContent = utc(data.observed_ms);
-  $('heartbeat').textContent = utc(w.observed_ms);
+  $('readTime').textContent = beijingTime(data.observed_ms);
+  $('heartbeat').textContent = beijingTime(w.observed_ms);
   $('equity').textContent = number(data.strategy_account?.equity);
   $('margin').textContent = number(data.strategy_account?.margin) + ' / ' + number(data.strategy_account?.available);
-  $('lastBar').textContent = utc(w.last_bar_ms);
-  $('strategyTime').textContent = utc(data.strategy_tick?.t);
+  $('lastBar').textContent = beijingTime(w.last_bar_ms);
+  $('strategyTime').textContent = beijingTime(data.strategy_tick?.t);
   if (data.strategy_tick && data.observed_ms - data.strategy_tick.t > 600_000) {
     warnings.push('策略已超过两个五分钟周期未推进，动态退出显示最近一次策略快照。');
   }
