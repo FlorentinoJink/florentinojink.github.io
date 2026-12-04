@@ -3116,7 +3116,7 @@ function initWorkflow() {
   const descriptions = {
     crypto:[
       ["币安 USDT 永续合约目录、上市时间和行情","本轮符合扫描条件的加密合约"],
-      ["新挂牌合约的行情、成熟币的已收盘日线","新币因子、成熟币的波动收缩与通道突破"],
+      ["新挂牌合约行情、HYPE 已收盘的 15 分钟 K 线","新挂牌因子、HYPE 限价买单参考价"],
       ["候选信号及策略筛选条件","入场意向或跳过原因"], ...common],
     commodity:[
       ["币安永续合约目录、能源与金属合约分类","本轮可观察的商品合约"],
@@ -3348,11 +3348,10 @@ function renderAccountSnapshot(s){
   el("gate-reason").textContent=blocked;
   const age=Date.now()-d.asof;
   el("exchangeScope").textContent=({running:"监听策略信号",waiting:"等待交易所",stale:"执行器心跳过期",off:"执行器关闭"}[d.status]||d.status);
-  const review=d.mature_review && d.mature_review.day===s.mature_scan?.day ? d.mature_review.result : "";
-  el("exchangeHealth").textContent=[d.error,d.asof?"币安账户更新 "+beijingTime(d.asof).slice(11,19)+" UTC+8":"尚无账户快照",age>60000?"账户数据待更新":"",review].filter(Boolean).join(" · ");
+  el("exchangeHealth").textContent=[d.error,d.asof?"币安账户更新 "+beijingTime(d.asof).slice(11,19)+" UTC+8":"尚无账户快照",age>60000?"账户数据待更新":""].filter(Boolean).join(" · ");
   el("exchangeRows").replaceChildren(...d.recent.map(r=>{
     const tr=document.createElement("tr");
-    const bookName={crypto:"加密 · 新挂牌",mature:"加密 · 成熟币",hype:"加密 · HYPE",commodity:"能源与金属"}[r.book] || r.book;
+    const bookName={crypto:"加密 · 新挂牌",mature:"成熟币 · 已停开",hype:"加密 · HYPE",commodity:"能源与金属"}[r.book] || r.book;
     const fields=[r.order_id||"—",r.symbol,bookName,phases[r.phase]||r.phase,r.filled??"—",r.stop??"—",describeExitPlan(r,true).text,r.note||"—"];
     for (const v of fields) tr.insertCell().textContent=v;
     tr.cells[6].className="exit-plan-cell";
@@ -3418,7 +3417,7 @@ function watchAccount(cloudDesk,fetch){
 'use strict';
 const cloudView = typeof cloudDesk !== 'undefined';
 const archiveRange = 'hype_full';
-const archiveLabel = '定版 + 原 HYPE 仓位';
+const archiveLabel = '新挂牌、能源金属与 HYPE';
 const $ = (id) => document.getElementById(id);
 const stages = [
   ['Scanner', '扫描', '◎', '#84b9f2'],
@@ -3634,7 +3633,7 @@ function controlBar() {
   $('archiveUpgrade').hidden = !state || location.port === '8776' || protectedLive;
   if (state) {
     const note = archive
-      ? '共用 1,000 U，按历史时钟回放新挂牌、成熟币、能源金属与 HYPE 的归档净值和成交。'
+      ? '共用 1,000 U，按历史时钟回放新挂牌、能源金属与 HYPE 的净值和成交。'
       : live
       ? (protectedLive
         ? '实时模拟账户运行空单动态减仓策略。策略和保护单撮合独立运行。'
@@ -3823,7 +3822,7 @@ function renderAccount() {
     const exchangePrice = v => finite(v) ? price(v) : p.guards_checked === true ? '未见挂单' : '未核实';
     const parts = [
       p.symbol,
-      p.sleeve === 'mature' ? '加密 · 成熟币' : p.sleeve === 'hype' ? '加密 · HYPE' : bots[p.bot] || p.bot,
+      p.sleeve === 'mature' ? (cloudView ? '成熟币 · 存量仓位' : '加密 · 成熟币') : p.sleeve === 'hype' ? '加密 · HYPE' : bots[p.bot] || p.bot,
       long ? '多' : '空',
       ...(cloudView ? [plan.text] : []),
       fmt(p.qty, Math.abs(p.qty) < 1 ? 6 : 3),
@@ -4628,14 +4627,7 @@ function apply(s, force) {
   const variant = entryVariants[activeEntryModel(s)];
   const cadence = variant?.rule ?? ([15, 60].includes(Number(s.scan_minutes))
     ? '加密合约每 ' + scanLabel(activeScanMinutes(s)) + ' 检查入场信号。' : '旧服务未报告加密扫描周期。');
-  const mature = s.mature_scan;
-  if (cloudView && mature?.day) {
-    const stamp = beijingTime(mature.day).slice(0,16);
-    const late = Date.now() - mature.heartbeat > 360000 || Date.now() - mature.day >= 86700000;
-    text('scanScope', '成熟币 '+mature.scanned+' 个 · 候选 '+mature.candidates+' 个 · '+stamp+' UTC+8'+
-      (late ? ' · 待更新' : mature.status !== '运行中' ? ' · '+mature.status : ''));
-  }
-  text('scanCadence', cadence + (mature ? '成熟币每周重选，每日北京时间 08:00 用收盘日线确认突破。' : '') +
+  text('scanCadence', cadence + (cloudView ? 'HYPE 每 15 分钟更新限价参考。' : '') +
     '能源与金属合约在每日收盘后（北京时间 08:00）判断。' +
     (s.response_model === 'commodity_half' ? '能源金属入场时复核最近一小时的量价，确认偏弱时将新单风险预算减半。' : ''));
   if (s.history_archive) {
