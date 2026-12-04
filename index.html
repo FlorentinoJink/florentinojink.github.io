@@ -1461,7 +1461,7 @@ footer {
       </section>
       <span class="demo-note" id="gate-reason"></span><span class="demo-note" id="switch-message" role="status"></span><p id="modeNote" class="mode-note" hidden></p>
       <nav class="research-links" id="researchLinks" aria-label="历史回放报告" hidden>
-        <a class="minor" id="referenceReport" href="/research/baseline/">定版回放报告 ↗</a>
+        <a class="minor" id="referenceReport" href="/research/hype85/">定版回放报告 ↗</a>
         <a id="previousReport" href="/research/21373/" hidden>原版对照 · 21,373.49 U ↗</a>
       </nav>
       <a id="archiveUpgrade" class="alert" href="http://127.0.0.1:8776/" target="_blank" rel="noopener" hidden>打开带保护单的工作台 ↗</a>
@@ -3845,7 +3845,7 @@ function controlBar() {
   $('earningsPanel').hidden = !state?.strategy_books?.includes('equity');
   $('researchLinks').hidden = cloudView || !state?.research_reference;
   const report = archive ? selectedRange : null;
-  $('referenceReport').href = report?.report_url || (state?.optimization_baseline ? '/research/baseline/' : '/research/17039/');
+  $('referenceReport').href = report?.report_url || state?.optimization_baseline_url || '/research/17039/';
   text('referenceReport', (report?.label || state?.optimization_baseline_label || '研究基准') + ' · 回放报告 ↗');
   $('previousReport').hidden = state?.previous_baseline_url !== '/research/21373/';
   $('responseModel').value = responseModel;
