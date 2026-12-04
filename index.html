@@ -1385,6 +1385,11 @@ footer {
 #workbench-root[data-account=live] .simtag,#workbench-root [data-environment=live][aria-pressed=true]{color:#ffcb91;border-color:#936947;background:#36271e}
 #ledger-dialog{color:var(--ink);background:var(--bg);width:min(94vw,1360px);max-height:90vh;border:1px solid var(--stroke);border-radius:9px;padding:16px}
 #ledger-dialog::backdrop{background:#070a0dcd}#ledger-dialog form{display:flex;justify-content:flex-end}
+#positionHistory{scroll-margin-top:16px}#positionHistory [hidden]{display:none}
+#historyFilters{margin-top:13px}#historyFilters .seg button{padding:4px 10px}
+#historyStatus,#historyNotes{margin:9px 0 0}#historyStatus.is-error,#historyNotes.is-partial{color:#dfbb90}
+#historyRows small{display:block;color:var(--muted);font:11px/1.5 'Microsoft YaHei',sans-serif}
+#historyPager{margin-top:10px}#historyTable:focus-visible{outline:2px solid var(--lime);outline-offset:2px}
 </style></head><body>
 <div id="gate">
   <header class="top"><div class="shell toprow"><span class="brand"><i class="logo" aria-hidden="true"><b></b><b></b><b></b><b></b></i>QuantBot</span><div class="conn"><span class="simtag">合约工作台</span></div></div></header>
@@ -1405,7 +1410,7 @@ footer {
         >
         <nav aria-label="工作台导航">
           <a href="#flow">工作流</a><a href="#account">账户</a><a href="#positions">持仓</a
-          ><a href="#trace">日志</a>
+          ><a href="#positionHistory">历史持仓</a><a href="#trace">日志</a>
         </nav>
         <div class="owner-buttons">
         <button class="minor" id="password-link">修改密码</button>
@@ -1629,7 +1634,42 @@ footer {
         </div>
         <p id="posEmpty" class="empty">等待持仓数据</p>
       </section>
-      <section id="trace" class="panel flows">
+      <section id="positionHistory" class="panel pos" aria-labelledby="historyTitle">
+  <div class="panel-title">
+    <h2 id="historyTitle">历史持仓</h2>
+    <span id="historyCount" class="count" hidden></span>
+    <span id="historyAccount" class="rightmuted"></span>
+  </div>
+  <form id="historyFilters" class="scan-tools" role="search" aria-label="筛选已平仓持仓">
+    <div class="seg" role="group" aria-label="平仓时间范围">
+      <button type="button" data-history-days="1" aria-pressed="false">近 1 天</button>
+      <button type="button" data-history-days="7" aria-pressed="true">近 7 天</button>
+      <button type="button" data-history-days="30" aria-pressed="false">近 30 天</button>
+    </div>
+    <input type="search" id="historySymbol" aria-label="历史持仓合约代码"
+           placeholder="合约代码，如 HYPEUSDT" maxlength="40" autocomplete="off" spellcheck="false" />
+    <button class="minor" type="submit">查询</button>
+  </form>
+  <p id="historyStatus" role="status" class="scan-cadence"></p>
+  <p id="historyNotes" class="scan-cadence" hidden></p>
+  <div id="historyTable" class="table-scroll" tabindex="0" role="region" aria-label="已平仓持仓明细" hidden>
+    <table>
+      <thead><tr>
+        <th scope="col">合约</th><th scope="col">方向</th><th scope="col">平仓时间 · UTC+8</th>
+        <th scope="col">开仓时间 · UTC+8</th><th scope="col">平仓数量</th><th scope="col">开仓均价</th>
+        <th scope="col">平仓均价</th><th scope="col">已实现盈亏</th><th scope="col">手续费</th>
+      </tr></thead>
+      <tbody id="historyRows"></tbody>
+    </table>
+  </div>
+  <div id="historyPager" class="scan-pages" hidden>
+    <span id="historyPage" aria-live="polite"></span>
+    <button type="button" id="historyPrev" class="minor">上一页</button>
+    <button type="button" id="historyNext" class="minor">下一页</button>
+  </div>
+</section>
+
+<section id="trace" class="panel flows">
         <div class="panel-title">
           <h2>运行日志</h2>
           <span id="eventCount" class="count">0</span>
@@ -3089,6 +3129,167 @@ function beijingTime(ms) {
   return value > 0 && Number.isFinite(instant.getTime()) ? beijingFormatter.format(instant) : '—';
 }
 
+function attachPositionHistory() {
+  const size = 12;
+  const format = new Intl.NumberFormat("en-US", {maximumSignificantDigits:12});
+  const daysButtons = [...document.querySelectorAll("[data-history-days]")];
+  let days = 7, page = 0, records = [], revision = 0, inFlight = false, pending;
+
+  function clear() {
+    revision++;
+    pending = null;
+    records = [];
+    page = 0;
+    el("historyRows").replaceChildren();
+    el("historyCount").textContent = "";
+    el("historyCount").hidden = true;
+    el("historyPage").textContent = "";
+    el("historyTable").hidden = el("historyPager").hidden = true;
+    el("historyNotes").textContent = el("historyStatus").textContent = "";
+    el("historyNotes").hidden = true;
+    el("historyStatus").classList.remove("is-error");
+    el("positionHistory").setAttribute("aria-busy","false");
+  }
+
+  function amount(value) {
+    if (value == null || value === "" || !Number.isFinite(Number(value))) return "—";
+    return format.format(Number(value));
+  }
+
+  function renderPage() {
+    const rows = records.slice(page*size,(page+1)*size).map(row=>{
+      const tr = document.createElement("tr");
+      const cell = value => {
+        const td = tr.insertCell();
+        td.textContent = value;
+        return td;
+      };
+      const symbol = cell(row.symbol);
+      if (row.partial) {
+        const label = document.createElement("small");
+        label.textContent = "部分成交可见";
+        symbol.append(label);
+      }
+      cell(({long:"多",short:"空"})[row.side] || "—");
+      cell(beijingTime(row.closed_ms));
+      cell(beijingTime(row.opened_ms));
+      cell(amount(row.qty));
+      cell(amount(row.entry_price));
+      cell(amount(row.exit_price));
+      const pnlValue = amount(row.realized_pnl);
+      const pnl = cell((Number(row.realized_pnl)>0 ? "+" : "")+pnlValue+
+                       (pnlValue!=="—" && row.pnl_asset ? " "+row.pnl_asset : ""));
+      if (Number(row.realized_pnl)) pnl.className = Number(row.realized_pnl)>0 ? "positive" : "negative";
+      const fees = Object.entries(row.fees || {}).map(([asset,value])=>amount(value)+" "+asset);
+      const feeCell = cell(fees.length ? fees.join(" / ") : "—");
+      if (row.fees_complete===false && fees.length) {
+        const label = document.createElement("small");
+        label.textContent = "已知部分";
+        feeCell.append(label);
+      }
+      return tr;
+    });
+    el("historyRows").replaceChildren(...rows);
+    el("historyTable").hidden = !records.length;
+    el("historyPager").hidden = records.length <= size;
+    el("historyPrev").disabled = page === 0;
+    el("historyNext").disabled = (page+1)*size >= records.length;
+    el("historyPage").textContent = records.length ? "第 "+(page*size+1)+"–"+(page*size+rows.length)+" 条，共 "+records.length+" 条" : "";
+  }
+
+  function showDays() {
+    for (const button of daysButtons)
+      button.setAttribute("aria-pressed",String(Number(button.dataset.historyDays) === days));
+  }
+
+  async function load() {
+    clear();
+    const account = environment, session = token;
+    const symbol = el("historySymbol").value.trim().toUpperCase();
+    el("historySymbol").value = symbol;
+    const query = {environment:account,days};
+    if (symbol) query.symbol = symbol;
+    el("historyAccount").textContent = accountLabel()+" · 币安 USDT 永续 · 含手动成交";
+    el("positionHistory").setAttribute("aria-busy","true");
+    const loading = "正在读取"+accountLabel()+"近 "+days+" 天的平仓记录…";
+    el("historyStatus").textContent = inFlight ? "等待前一次查询完成 · "+accountLabel()+"近 "+days+" 天" : loading;
+    pending = {id:revision,account,session,symbol,query,loading};
+    if (inFlight) return;
+    inFlight = true;
+    try {
+      // An aborted HTTP request can still hold the server's single Binance history slot.
+      // Let the running request finish. Only the newest pending filter will query next.
+      while (pending) {
+        const next = pending;
+        pending = null;
+        el("historyStatus").textContent = next.loading;
+        await requestHistory(next);
+      }
+    } finally {
+      inFlight = false;
+    }
+  }
+
+  async function requestHistory({id,account,session,symbol,query}) {
+    const current = () => id===revision && account===environment && session===token;
+    try {
+      const response = await protectedFetch("position-history",{
+        method:"POST",body:JSON.stringify(query)
+      });
+      if (!current()) return;
+      if (!response.ok) {
+        if (response.status === 400) throw Error("查询条件无效，请检查完整合约代码。");
+        if (response.status === 429) throw Error("请求较频繁，请稍后再试。");
+        throw Error("持仓历史暂时无法读取，请稍后重新查询。");
+      }
+      const data = await response.json();
+      if (!current()) return;
+      if (!Array.isArray(data.rows) || Number(data.days)!==days ||
+          (data.symbol || "")!==symbol || (data.environment && data.environment!==account))
+        throw Error("收到的持仓历史与查询条件不符，请重新查询。");
+      records = data.rows.slice().sort((a,b)=>b.closed_ms-a.closed_ms);
+      renderPage();
+      el("historyCount").hidden = false;
+      el("historyCount").textContent = String(records.length);
+      const scope = accountLabel()+"近 "+days+" 天"+(symbol ? " · "+symbol : "");
+      const status = records.length ? scope+" · "+records.length+" 笔已平仓" :
+        (data.partial ? scope+" · 已查询范围内未找到平仓记录" : scope+" · 无平仓记录");
+      const coverage = Array.isArray(data.discovered_symbols) && Array.isArray(data.queried_symbols) &&
+        data.queried_symbols.length<data.discovered_symbols.length ? " · 已读取 "+
+        data.queried_symbols.length+"/"+data.discovered_symbols.length+" 个合约" : "";
+      el("historyStatus").textContent = status+coverage+(data.asof_ms ? " · 截至 "+beijingTime(data.asof_ms)+" UTC+8" : "");
+      const notes = Array.isArray(data.notes) ? data.notes.filter(note=>typeof note==="string" && note) : [];
+      if (data.partial && !notes.length) notes.push("部分账户成交可见。");
+      if (records.length) notes.push("已实现盈亏未扣手续费及资金费。");
+      el("historyNotes").textContent = notes.join(" ");
+      el("historyNotes").classList.toggle("is-partial",Boolean(data.partial));
+      el("historyNotes").hidden = !notes.length;
+    } catch (err) {
+      if (!current()) return;
+      el("historyStatus").classList.add("is-error");
+      el("historyStatus").textContent = err instanceof TypeError ? "连接失败，请重新查询。" : err.message;
+    } finally {
+      if (current()) el("positionHistory").setAttribute("aria-busy","false");
+    }
+  }
+
+  el("historyFilters").onsubmit = event=>{event.preventDefault();load();};
+  for (const button of daysButtons) button.onclick = ()=>{
+    days = Number(button.dataset.historyDays);
+    showDays();
+    load();
+  };
+  el("historyPrev").onclick = ()=>{if (page>0) {page--;renderPage();}};
+  el("historyNext").onclick = ()=>{if ((page+1)*size<records.length) {page++;renderPage();}};
+  function reset() {
+    clear();
+    days = 7;
+    showDays();
+    el("historySymbol").value = el("historyAccount").textContent = "";
+  }
+  return {load, reset};
+}
+
 const apiOrigin = "https://16.179.108.195";
 const el = id => document.getElementById(id);
 let token = "";
@@ -3096,7 +3297,7 @@ const encode64 = bytes => btoa(String.fromCharCode(...bytes)).replaceAll("+","-"
 
 let verifier = "";
 let monitoring = false;
-let environment = "test", refreshAccount;
+let environment = "test", refreshAccount, positionHistory;
 const accountLabel = () => environment === "live" ? "正式盘" : "模拟盘";
 
 function initWorkflow() {
@@ -3214,7 +3415,7 @@ function showAccount() {
   el("auth-slot").replaceChildren();
   el("gate").hidden = true;
   el("workbench-root").hidden = false;
-  if (monitoring) return;
+  if (monitoring) { positionHistory.load(); return; }
   el("workbench-root").append(el("paper-view").content.cloneNode(true));
   el("password-link").onclick = ()=>openForm("password");
   el("map-details").append(el("stage-map").content.cloneNode(true));
@@ -3224,8 +3425,11 @@ function showAccount() {
     button.onclick=()=>selectAccount(button.dataset.environment);
   }
   showAccountLabels();
+  positionHistory=attachPositionHistory();
+  positionHistory.load();
   el("protectedLedger").onclick=event=>{event.preventDefault();openLedger();};
   el("signout").onclick = async ()=>{
+    positionHistory.reset();
     try {
       const r = await protectedFetch("logout",{method:"POST"});
       if (!r.ok) throw new Error();
@@ -3257,6 +3461,8 @@ function selectAccount(next){
   environment=next;
   latestState=null;
   showAccountLabels();
+  positionHistory.reset();
+  positionHistory.load();
   const toggle=el("demo-toggle");
   toggle.disabled=true;
   toggle.setAttribute("aria-checked","false");
@@ -3416,7 +3622,6 @@ init().catch(()=>showError("无法加载登录表单，请重新连接。"));
 function watchAccount(cloudDesk,fetch){
 'use strict';
 const cloudView = typeof cloudDesk !== 'undefined';
-const archiveRange = 'hype_full';
 const archiveLabel = '新挂牌、能源金属与 HYPE';
 const $ = (id) => document.getElementById(id);
 const stages = [
@@ -3606,7 +3811,8 @@ function controlBar() {
   const ranges = historyRanges(state, scanMinutes);
   range = availableRange(range, ranges);
   const live = mode === 'live';
-  const archive = !cloudView && !live && range === archiveRange;
+  const selectedRange = ranges.find((r) => r.id === range);
+  const archive = !cloudView && !live && (Boolean(selectedRange?.report_url) || range === 'hype_full');
   const protectedLive = state?.protected_live === true;
   const current = state?.status || 'ready',
     changed = mode !== state?.mode || (mode === 'history' && state?.range !== range) ||
@@ -3619,8 +3825,9 @@ function controlBar() {
   $('responseModelBox').hidden = archive || !state?.response_models;
   $('earningsPanel').hidden = !state?.strategy_books?.includes('equity');
   $('researchLinks').hidden = cloudView || !state?.research_reference;
-  $('referenceReport').href = state?.optimization_baseline ? '/research/baseline/' : '/research/17039/';
-  text('referenceReport', (state?.optimization_baseline_label || '研究基准') + ' · 回放报告 ↗');
+  const report = archive ? selectedRange : null;
+  $('referenceReport').href = report?.report_url || (state?.optimization_baseline ? '/research/baseline/' : '/research/17039/');
+  text('referenceReport', (report?.label || state?.optimization_baseline_label || '研究基准') + ' · 回放报告 ↗');
   $('previousReport').hidden = state?.previous_baseline_url !== '/research/21373/';
   $('responseModel').value = responseModel;
   $('responseModel').disabled = live || busy || archive;
@@ -4753,7 +4960,7 @@ $('scanNext').onclick = () => {
 };
 $('range').onchange = (e) => {
   range = e.target.value;
-  if (range === archiveRange) {
+  if (range === 'hype_full' || historyRanges(state, scanMinutes).some((r) => r.id === range && r.report_url)) {
     entryModel = 'adaptive_short';
     responseModel = 'baseline';
   }
