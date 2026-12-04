@@ -1577,15 +1577,15 @@ footer {
           </div>
           <div class="net">
             <strong id="equity">—</strong><span id="return">—</span
-            ><small>接入净值 <b id="initial">—</b> USDT</small>
+            ><small><span id="baselineLabel">接入净值</span> <b id="initial">—</b> USDT</small>
           </div>
-          <div class="chart" id="chartArea">
+          <small class="demo-note" id="performanceNote" hidden></small><div class="chart" id="chartArea">
             <canvas id="chart" aria-label="账户权益时间曲线" tabindex="0"></canvas>
             <div id="chartTip" class="tip" hidden></div>
             <div id="chartEmpty" class="chart-empty">等待账户净值数据</div>
           </div>
           <div class="financial">
-            <div><small>接入以来净值变化</small><strong id="pnl">—</strong></div>
+            <div><small id="changeLabel">接入以来净值变化</small><strong id="pnl">—</strong></div>
             <div><small>可用资金</small><strong id="available">—</strong></div>
             <div><small>占用保证金</small><strong id="margin">—</strong></div>
             <div><small>委托预留</small><strong id="reserved">—</strong></div>
@@ -3452,6 +3452,12 @@ function showAccountLabels(){
   root.querySelector(".brand").setAttribute("aria-label","QuantBot "+label);
   root.querySelector("h1").textContent=label+"交易工作台";
   root.querySelector("#account h2").textContent="币安"+label+"账户";
+  const live = environment === "live";
+  el("baselineLabel").textContent = live ? "实盘起算净值" : "接入净值";
+  el("changeLabel").textContent = live ? "起算后交易净盈亏" : "接入以来净值变化";
+  el("return").title = live ? "扣除外部资金划转的期间收益率，按资金在账时间加权" : "接入以来净值变动率";
+  el("performanceNote").hidden = !live;
+  el("performanceNote").textContent = live ? "正在读取实盘起算记录…" : "";
   for (const button of root.querySelectorAll("[data-environment]"))
     button.setAttribute("aria-pressed",String(button.dataset.environment===environment));
 }
@@ -3544,6 +3550,19 @@ function describeExitPlan(row, isIntent=false){
 function renderAccountSnapshot(s){
   latestState=s;
   paintMap(s);
+  if (s.environment === "live") {
+    const a = s.account || {};
+    const notes = [];
+    if (a.performance_start_ms) {
+      notes.push("北京时间 "+beijingTime(a.performance_start_ms)+" 起算");
+      if (Number.isFinite(a.performance_net_flow))
+        notes.push("期间净划入 "+a.performance_net_flow.toFixed(2)+" USDT");
+      if (a.performance_asof_ms && a.performance_asof_ms < s.account_asof_ms)
+        notes.push("收益核对至 "+beijingTime(a.performance_asof_ms));
+      if (a.performance_status !== "ready") notes.push(a.performance_note || "等待资金流水核对");
+    } else notes.push("等待已确认的实盘起算记录");
+    el("performanceNote").textContent = notes.join(" · ");
+  }
   const d=s.demo, toggle=el("demo-toggle"), receipt=confirmedGates.get(environment);
   const gate = receipt && receipt.changed>d.gate.changed ? receipt : d.gate;
   const blocked = environment==="live" && !gate.enabled ? d.entry_block_reason || (d.status!=="running" ? "正式盘执行器尚未就绪" : "") : "";
@@ -3947,10 +3966,12 @@ function renderAccount() {
   const a = state?.account || {};
   text('equity', fmt(a.equity));
   text('initial', fmt(a.initial));
-  const r = ret(a);
+  const livePerformance = cloudView && cloudDesk.environment() === 'live';
+  const r = livePerformance ? a.performance_return_pct : ret(a);
   text('return', finite(r) ? sign(r) + '%' : '—');
   color($('return'), r);
-  const profit = finite(a.equity) && finite(a.initial) ? a.equity - a.initial : null;
+  const profit = livePerformance ? a.performance_pnl :
+    finite(a.equity) && finite(a.initial) ? a.equity - a.initial : null;
   for (const [id, v, isSigned] of [
     ['pnl', profit, true],
     ['available', a.available, false],
