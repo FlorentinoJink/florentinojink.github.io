@@ -1342,10 +1342,7 @@ footer {
 }
 
 
-#gate{min-height:100svh}#gate .shell{max-width:1510px}#gate .pagehead{padding:clamp(26px,4vh,54px) 0 24px}
-#gate .top .simtag{border-color:#405237;color:var(--lime);background:#1d271b}
-.access-grid{display:grid;grid-template-columns:minmax(0,1.82fr) minmax(325px,1fr);gap:18px;align-items:stretch;padding-bottom:36px}
-.access-map,.access-form{min-width:0;border:1px solid var(--stroke);background:var(--panel);border-radius:9px;overflow:hidden}
+.access-map{min-width:0;border:1px solid var(--stroke);background:var(--panel);border-radius:9px;overflow:hidden}
 .access-map{display:flex;flex-direction:column}.map-head{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:16px 20px;border-bottom:1px solid var(--stroke);flex-wrap:wrap}
 .map-head h2{margin:0;font-size:16px;font-weight:600}.map-head .panel-title{gap:9px}.map-head .workflow-glyph{color:var(--lime)}
 .map-tabs{display:flex;gap:3px;padding:3px;border:1px solid var(--stroke);border-radius:6px;background:var(--bg)}
@@ -1365,16 +1362,124 @@ footer {
 .map-node .south{width:1px;height:var(--gy);left:50%;top:100%}.map-node .south:before{left:-2px;top:-2px}.map-node .south:after{left:-2px;bottom:-2px}
 .map-details{border-top:1px solid var(--stroke);padding:17px 20px 20px;min-height:105px}.map-details strong{font:650 15px/1.3 var(--num);color:var(--ink)}
 .map-details dl{display:grid;grid-template-columns:auto 1fr;gap:4px 14px;margin:10px 0 0;color:var(--soft);font-size:12px}.map-details dt{color:var(--muted)}.map-details dd{margin:0}
-.access-form{padding:clamp(22px,2.4vw,40px);display:flex;flex-direction:column;justify-content:center}
-#auth-frame{display:block;width:100%;height:420px;border:0}#notice{color:var(--muted);font-size:13px}#notice:empty{display:none}
-#gate .form-action{align-self:flex-start;margin-top:8px}.owner-menu{display:flex;gap:1rem;align-items:center;flex-wrap:wrap;margin:1rem 0}.owner-menu button{font:inherit;cursor:pointer}
+.owner-menu{display:flex;gap:1rem;align-items:center;flex-wrap:wrap;margin:1rem 0}.owner-menu button{font:inherit;cursor:pointer}
 #events{max-height:32rem;overflow:auto}#events p{margin:.55em 0}#gate [hidden],#gate[hidden],#workbench-root[hidden]{display:none}
-@media(min-width:761px) and (max-height:740px){#gate .pagehead{padding:22px 0 15px}.access-form{padding:20px 26px}.map-board{padding-block:30px}}
-@media(max-width:930px){.access-grid{grid-template-columns:minmax(0,1.3fr) minmax(295px,1fr);gap:12px}.map-board{padding-inline:12px}.node-map{--gx:13px}.map-node{padding:10px 7px}.map-node .node-title{gap:4px}}
-@media(max-width:760px){.access-grid{grid-template-columns:1fr}.access-form{grid-row:1}.map-head{padding:12px}.map-board{padding:24px 12px}.map-tabs button{padding:5px 8px}#gate .clock{display:none}.map-node .node-icon{width:20px;height:20px}}
+@media(min-width:761px) and (max-height:740px){.map-board{padding-block:30px}}
+@media(max-width:930px){.map-board{padding-inline:12px}.node-map{--gx:13px}.map-node{padding:10px 7px}.map-node .node-title{gap:4px}}
+@media(max-width:760px){.map-head{padding:12px}.map-board{padding:24px 12px}.map-tabs button{padding:5px 8px}.map-node .node-icon{width:20px;height:20px}}
 
-.login-shell{min-height:calc(88svh - 60px);display:grid;place-items:center;padding:32px 18px}
-.login-shell .access-form{width:min(100%,440px);box-sizing:border-box;padding:32px}
+/* The signed-out page only contains the product identity and the remote account form. */
+#gate {
+  min-height:100vh;
+  min-height:100svh;
+  display:grid;
+  place-items:center;
+  padding:clamp(24px,6vw,88px);
+  background:radial-gradient(ellipse at 22% 58%,#1b2421 0,transparent 54%),#0e1215;
+}
+.login-shell {
+  display:grid;
+  grid-template-columns:minmax(0,.91fr) minmax(0,1.09fr);
+  width:min(100%,990px);
+  min-height:520px;
+  overflow:hidden;
+  background:#171c20;
+  border:1px solid #39423f;
+  border-radius:15px;
+  box-shadow:0 24px 80px #0005;
+}
+.login-identity {
+  position:relative;
+  isolation:isolate;
+  display:flex;
+  flex-direction:column;
+  justify-content:space-between;
+  gap:22px;
+  overflow:hidden;
+  padding:clamp(28px,3.5vw,48px);
+  border-right:1px solid #36403b;
+  background:radial-gradient(ellipse at 50% 52%,#34483c 0%,#24312a 40%,#1b2420 76%);
+}
+.login-identity::before {
+  content:"";
+  position:absolute;
+  inset:0;
+  z-index:-1;
+  opacity:.32;
+  background-image:radial-gradient(#819589 0.7px,transparent 0.9px);
+  background-size:14px 14px;
+  mask-image:linear-gradient(140deg,transparent 0%,#000 39%,#000 73%,transparent 100%);
+}
+.login-identity .brand {align-self:flex-start;font-size:24px;gap:10px}
+.login-identity .logo {width:28px;height:28px;border-radius:7px}
+.login-identity p {
+  margin:0;
+  font-size:clamp(24px,2.1vw,32px);
+  font-weight:580;
+  letter-spacing:.025em;
+  line-height:1.4;
+  color:#eff4eb;
+}
+/* Fold the four bars of the workbench mark into an illuminated relief. */
+.login-relief {
+  display:flex;
+  align-items:flex-end;
+  justify-content:center;
+  gap:12px;
+  position:relative;
+  align-self:center;
+  width:230px;
+  height:198px;
+  transform:skewY(-12deg);
+}
+.login-relief i {
+  position:relative;
+  width:36px;
+  height:var(--bar-height);
+  border:1px solid #b9dc9d;
+  background:repeating-linear-gradient(0deg,transparent 0 4px,#20342233 4px 5px),
+    linear-gradient(130deg,#c8e5af,#83ac81 65%,#608772);
+  box-shadow:-6px 10px 20px #0b17184a;
+}
+.login-relief i::before,.login-relief i::after {content:"";position:absolute}
+.login-relief i::before {
+  bottom:100%;left:-1px;width:calc(100% + 2px);height:10px;
+  transform:skewX(-48deg);transform-origin:bottom left;
+  background:linear-gradient(105deg,#d8edb5,#9abc94);
+}
+.login-relief i::after {
+  top:0;left:100%;width:11px;height:calc(100% + 1px);
+  transform:skewY(-42deg);transform-origin:top left;
+  background:linear-gradient(175deg,#809c75,#3e6452);
+}
+.login-relief i:nth-child(1) {--bar-height:68px;margin-bottom:37px}
+.login-relief i:nth-child(2) {--bar-height:118px;margin-bottom:17px}
+.login-relief i:nth-child(3) {--bar-height:168px;margin-bottom:0}
+.login-relief i:nth-child(4) {--bar-height:85px;margin-bottom:37px}
+.access-form {
+  min-width:0;
+  display:flex;
+  flex-direction:column;
+  justify-content:center;
+  padding:clamp(32px,4.7vw,72px);
+}
+#auth-frame {display:block;width:100%;height:270px;border:0;background:transparent;color-scheme:dark}
+#notice {color:#b3bdbb;font-size:13px;line-height:1.7}
+#notice:empty {display:none}
+#gate .form-action {align-self:flex-start;margin-top:8px}
+@media(max-width:760px) {
+  #gate {padding:20px}
+  .login-shell {grid-template-columns:1fr;max-width:470px;min-height:0}
+  .login-identity {
+    flex-direction:row;align-items:center;gap:8px;
+    padding:21px clamp(20px,5vw,36px);border-right:0;border-bottom:1px solid #36403b;
+  }
+  .login-identity .brand {font-size:21px}
+  .login-identity .logo {width:24px;height:24px}
+  .login-identity p {font-size:13px;font-weight:500;letter-spacing:0;color:#b7c5b9}
+  .login-relief {display:none}
+  .access-form {padding:32px clamp(18px,5vw,36px)}
+}
 #workbench-root .owner-buttons{display:flex;align-items:center;gap:8px}.owner-buttons button{white-space:nowrap}
 #map-details{margin:12px 0}#map-details .access-map{border:0}
 #demo-toggle[aria-checked=true]{color:var(--lime);border-color:#6a8551;background:#22301e}
@@ -1392,9 +1497,18 @@ footer {
 #historyPager{margin-top:10px}#historyTable:focus-visible{outline:2px solid var(--lime);outline-offset:2px}
 </style></head><body>
 <div id="gate">
-  <header class="top"><div class="shell toprow"><span class="brand"><i class="logo" aria-hidden="true"><b></b><b></b><b></b><b></b></i>QuantBot</span><div class="conn"><span class="simtag">合约工作台</span></div></div></header>
-  <main class="login-shell"><section class="access-form" aria-label="账户访问"><div id="auth-slot"></div><p id="notice" role="status">正在连接账户服务…</p>
-      <button class="form-action minor" hidden id="retry">重新连接</button><button class="form-action minor" hidden id="cancel">返回账户</button></section></main>
+  <main class="login-shell">
+    <header class="login-identity">
+      <span class="brand"><i class="logo" aria-hidden="true"><b></b><b></b><b></b><b></b></i>QuantBot</span>
+      <div class="login-relief" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+      <p>合约交易工作台</p>
+    </header>
+    <section class="access-form" aria-label="账户访问">
+      <div id="auth-slot"></div><p id="notice" role="status">正在连接账户服务…</p>
+      <button type="button" class="form-action minor" hidden id="retry">重新连接</button>
+      <button type="button" class="form-action minor" hidden id="cancel">返回账户</button>
+    </section>
+  </main>
 </div><div id="workbench-root" hidden></div>
 <template id="stage-map"><section class="access-map" aria-label="策略工作流">
       <div class="map-head"><div class="panel-title"><i class="workflow-glyph" aria-hidden="true">⌘</i><h2>策略工作流</h2></div>
@@ -1405,7 +1519,7 @@ footer {
 <template id="paper-view">
     <header class="top">
       <div class="shell toprow">
-        <a href="#account" class="brand" aria-label="QuantBot 模拟账户"
+        <a href="#account" class="brand" aria-label="QuantBot 正式盘"
           ><i class="logo" aria-hidden="true"><b></b><b></b><b></b><b></b></i>QuantBot</a
         >
         <nav aria-label="工作台导航">
@@ -1415,7 +1529,7 @@ footer {
         <div class="owner-buttons">
         <button class="minor" id="password-link">修改密码</button>
         <button class="minor" id="signout">退出</button></div><div class="conn">
-          <i id="lamp"></i><span id="connection">连接中</span><span class="simtag">模拟账户</span>
+          <i id="lamp"></i><span id="connection">连接中</span><span class="simtag">币安正式盘</span>
         </div>
       </div>
     </header>
@@ -1423,16 +1537,16 @@ footer {
       <div class="pagehead">
         <div>
           <p class="crumb">币安 USDT 永续合约</p>
-          <h1>模拟交易工作台</h1>
+          <h1>正式盘交易工作台</h1>
         </div>
         <div class="clock">
-          <span id="clockLabel">回放时钟 · UTC+8</span><time id="clock">—</time>
+          <span id="clockLabel">行情时钟 · UTC+8</span><time id="clock">—</time>
         </div>
       </div>
       <section class="controls" aria-label="行情与扫描设置">
         <div class="seg" role="group" aria-label="行情模式">
           <button id="history" disabled aria-pressed="false">历史回放</button
-          ><button id="live" aria-pressed="false" title="查看持久模拟账户的真实行情、仓位与条件单">实时行情</button>
+          ><button id="live" aria-pressed="true" disabled title="查看所选币安账户的实时行情、仓位与条件单">实时行情</button>
         </div>
         <a id="protectedLedger" class="minor" href="#ledger-dialog" target="_blank" rel="noopener"
           title="查看实时保护账户的仓位、止损单和成交记录">策略信号账本</a>
@@ -1568,7 +1682,7 @@ footer {
       <section class="overview" id="account">
         <article class="panel chartbox">
           <div class="panel-title">
-            <h2>币安账户</h2>
+            <h2>币安正式盘账户</h2>
             <span class="unit">总净值 · USDT</span>
             <div class="chart-switch">
               <button data-series="equity" aria-pressed="true">净值</button
@@ -1577,7 +1691,7 @@ footer {
           </div>
           <div class="net">
             <strong id="equity">—</strong><span id="return">—</span
-            ><small><span id="baselineLabel">接入净值</span> <b id="initial">—</b> USDT</small>
+            ><small><span id="baselineLabel">实盘起算净值</span> <b id="initial">—</b> USDT</small>
           </div>
           <small class="demo-note" id="performanceNote" hidden></small><div class="chart" id="chartArea">
             <canvas id="chart" aria-label="账户权益时间曲线" tabindex="0"></canvas>
@@ -1585,7 +1699,7 @@ footer {
             <div id="chartEmpty" class="chart-empty">等待账户净值数据</div>
           </div>
           <div class="financial">
-            <div><small id="changeLabel">接入以来净值变化</small><strong id="pnl">—</strong></div>
+            <div><small id="changeLabel">起算后交易净盈亏</small><strong id="pnl">—</strong></div>
             <div><small>可用资金</small><strong id="available">—</strong></div>
             <div><small>占用保证金</small><strong id="margin">—</strong></div>
             <div><small>委托预留</small><strong id="reserved">—</strong></div>
@@ -3204,7 +3318,7 @@ function attachPositionHistory() {
 
   async function load() {
     clear();
-    const account = environment, session = token;
+    const account = environment, session = activeSession;
     const symbol = el("historySymbol").value.trim().toUpperCase();
     el("historySymbol").value = symbol;
     const query = {environment:account,days};
@@ -3231,7 +3345,7 @@ function attachPositionHistory() {
   }
 
   async function requestHistory({id,account,session,symbol,query}) {
-    const current = () => id===revision && account===environment && session===token;
+    const current = () => id===revision && account===environment && session===activeSession;
     try {
       const response = await protectedFetch("position-history",{
         method:"POST",body:JSON.stringify(query)
@@ -3245,7 +3359,7 @@ function attachPositionHistory() {
       const data = await response.json();
       if (!current()) return;
       if (!Array.isArray(data.rows) || Number(data.days)!==days ||
-          (data.symbol || "")!==symbol || (data.environment && data.environment!==account))
+          (data.symbol || "")!==symbol || data.environment!==account)
         throw Error("收到的持仓历史与查询条件不符，请重新查询。");
       records = data.rows.slice().sort((a,b)=>b.closed_ms-a.closed_ms);
       renderPage();
@@ -3292,7 +3406,7 @@ function attachPositionHistory() {
 
 const apiOrigin = "https://16.179.108.195";
 const el = id => document.getElementById(id);
-let token = "";
+let activeSession = null;
 const encode64 = bytes => btoa(String.fromCharCode(...bytes)).replaceAll("+","-").replaceAll("/","_").replaceAll("=","");
 
 let verifier = "";
@@ -3379,7 +3493,8 @@ async function openForm(mode="login") {
   verifier = proof;
   el("gate").hidden = false;
   el("workbench-root").hidden = true;
-  el("cancel").hidden = !token;
+  el("cancel").hidden = !activeSession;
+  el("retry").onclick = ()=>openForm(mode);
   el("retry").hidden = true;
   el("notice").textContent = "正在连接…";
   const challenge = encode64(new Uint8Array(await crypto.subtle.digest("SHA-256",new TextEncoder().encode(proof))));
@@ -3402,20 +3517,59 @@ function showError(message) {
   el("retry").hidden = false;
 }
 
-async function exchange(code,proof) {
+async function readBrowserSession() {
+  const response = await fetch(apiOrigin+"/api/pages/session",{
+    credentials:"include",cache:"no-store",redirect:"error",referrerPolicy:"no-referrer",signal:AbortSignal.timeout(12000)
+  });
+  if (response.status === 401) return false;
+  if (!response.ok || (await response.json()).authenticated !== true) throw new Error("无法核验会话");
+  return true;
+}
+
+async function restoreAccount() {
+  el("retry").hidden = true;
+  el("retry").onclick = restoreAccount;
+  el("notice").textContent = "正在验证登录状态…";
+  try {
+    if (await readBrowserSession()) {
+      activeSession = {bearer:null};
+      showAccount();
+    } else {
+      await openForm();
+    }
+  } catch {
+    showError("暂时无法验证登录状态，请重新连接。");
+  }
+}
+
+async function exchange(code,proof,remember) {
+  // The browser may have blocked partitioned cookies, or the user may have left the form open.
+  // Refresh the short-lived cookie probe before redeeming the one-time code.
+  await readBrowserSession();
   const resp = await fetch(apiOrigin+"/api/pages/token",{method:"POST",headers:{"Content-Type":"application/json"},
-      body:JSON.stringify({code,verifier:proof}),credentials:"omit",referrerPolicy:"no-referrer",signal:AbortSignal.timeout(12000)});
+      body:JSON.stringify({code,verifier:proof,browser:true,remember}),credentials:"include",cache:"no-store",
+      redirect:"error",referrerPolicy:"no-referrer",signal:AbortSignal.timeout(12000)});
   if (!resp.ok) throw new Error("登录验证已过期，请重新连接。");
-  token = (await resp.json()).token;
+  const data = await resp.json();
+  if (data.authenticated === true) activeSession = {bearer:null};
+  else if (typeof data.token === "string" && /^[A-Za-z0-9_-]{43}$/.test(data.token)) activeSession = {bearer:data.token};
+  else throw new Error("未能建立会话");
   showAccount();
 }
 
-function showAccount() {
+function showAccount(defaultLive = true) {
   verifier = "";
   el("auth-slot").replaceChildren();
   el("gate").hidden = true;
   el("workbench-root").hidden = false;
-  if (monitoring) { positionHistory.load(); return; }
+  if (monitoring) {
+    if (defaultLive) {
+      confirmedGates.clear();
+      selectAccount("live", true);
+    }
+    else positionHistory.load();
+    return;
+  }
   el("workbench-root").append(el("paper-view").content.cloneNode(true));
   el("password-link").onclick = ()=>openForm("password");
   el("map-details").append(el("stage-map").content.cloneNode(true));
@@ -3433,6 +3587,7 @@ function showAccount() {
     try {
       const r = await protectedFetch("logout",{method:"POST"});
       if (!r.ok) throw new Error();
+      activeSession = null;
       location.reload();
     } catch { el("signout").textContent="退出失败，点击重试"; }
   };
@@ -3462,8 +3617,8 @@ function showAccountLabels(){
     button.setAttribute("aria-pressed",String(button.dataset.environment===environment));
 }
 
-function selectAccount(next){
-  if (!["test","live"].includes(next) || next===environment) return;
+function selectAccount(next, refresh = false){
+  if (!["test","live"].includes(next) || (next===environment && !refresh)) return;
   environment=next;
   latestState=null;
   showAccountLabels();
@@ -3485,10 +3640,13 @@ function selectAccount(next){
 }
 
 async function protectedFetch(route, options={}) {
-  const headers = {Authorization:"Bearer "+token};
+  const current = activeSession;
+  if (!current) throw new Error("请重新登录");
+  const headers = current.bearer ? {Authorization:"Bearer "+current.bearer} : {};
   if (options.body) headers["Content-Type"]="application/json";
-  const response = await fetch(apiOrigin+"/api/pages/"+route,{...options,headers,cache:"no-store",credentials:"omit",redirect:"error",referrerPolicy:"no-referrer"});
-  if (response.status === 401 && !verifier && headers.Authorization === "Bearer "+token) {
+  const response = await fetch(apiOrigin+"/api/pages/"+route,{...options,headers,cache:"no-store",credentials:current.bearer?"omit":"include",redirect:"error",referrerPolicy:"no-referrer"});
+  if (response.status === 401 && !verifier && current === activeSession) {
+    activeSession = null;
     location.reload();
     throw new Error("请重新登录");
   }
@@ -3586,7 +3744,7 @@ function renderAccountSnapshot(s){
   el("exchangeEmpty").textContent="尚无"+accountLabel()+"委托记录";
 }
 async function toggleEntry(){
-  const account=environment,b=el("demo-toggle");
+  const account=environment,session=activeSession,b=el("demo-toggle");
   if (b.disabled || pendingGates.has(account) || !latestState) return;
   const next=b.getAttribute("aria-checked")!=="true";
   if (next && account==="live" && !window.confirm("开启正式盘自动开仓？策略将使用币安正式账户资金提交真实订单。")) return;
@@ -3596,9 +3754,10 @@ async function toggleEntry(){
     const data=await r.json().catch(()=>null);
     if(!r.ok) throw Error(data?.error || data?.reason || data?.message || "HTTP "+r.status);
     if(typeof data?.enabled!=="boolean" || !Number.isFinite(data.changed)) throw Error("服务未返回可核对的开关状态");
+    if (session!==activeSession) return;
     confirmedGates.set(account,data);
     if(environment===account) el("switch-message").textContent=accountLabel()+(data.enabled?"已允许新信号开仓":"已暂停新开仓，已有仓位继续执行风控和平仓");
-  }catch(e){if(environment===account) el("switch-message").textContent=accountLabel()+"开关操作未确认 · "+e.message;}
+  }catch(e){if(session===activeSession && environment===account) el("switch-message").textContent=accountLabel()+"开关操作未确认 · "+e.message;}
   finally{pendingGates.delete(account);if(environment===account && latestState) renderAccountSnapshot(latestState);}
 }
 function openLedger(){
@@ -3610,8 +3769,11 @@ function openLedger(){
   }
 }
 async function init() {
-  el("retry").onclick = ()=>openForm(token ? "password" : "login");
-  el("cancel").onclick = showAccount;
+  window.addEventListener("pageshow", event=>{
+    if (event.persisted && monitoring && activeSession && !verifier) selectAccount("live", true);
+  });
+  el("retry").onclick = restoreAccount;
+  el("cancel").onclick = () => showAccount(false);
   window.addEventListener("message",async event=>{
     const frame = el("auth-frame");
     if (!frame || event.source !== frame.contentWindow || event.origin !== apiOrigin || !verifier) return;
@@ -3622,20 +3784,36 @@ async function init() {
       el("retry").hidden = true;
     }
     if (msg?.type === "quantbot-grant" && /^[A-Za-z0-9_-]{43}$/.test(msg.code)) {
-      try { await exchange(msg.code,verifier); }
-      catch { showError("登录验证未完成，请重新连接。"); }
+      try { await exchange(msg.code,verifier,msg.remember === true); }
+      catch {
+        el("retry").onclick = restoreAccount;
+        showError("登录验证未完成，请重新连接。");
+      }
     }
   });
-  const legacyCode = new URLSearchParams(location.hash.slice(1)).get("code");
+  if (location.hash === "#connect") {
+    history.replaceState(null,"",location.pathname);
+    const proof = encode64(crypto.getRandomValues(new Uint8Array(32)));
+    const challenge = encode64(new Uint8Array(await crypto.subtle.digest("SHA-256",new TextEncoder().encode(proof))));
+    try { sessionStorage.setItem("qb-verifier",proof); }
+    catch { await restoreAccount(); return; }
+    location.replace(apiOrigin+"/pages/start?challenge="+encodeURIComponent(challenge));
+    return;
+  }
+  const fragment = new URLSearchParams(location.hash.slice(1));
+  const legacyCode = fragment.get("code");
   if (legacyCode) {
     history.replaceState(null,"",location.pathname);
-    const oldProof = sessionStorage.getItem("qb-verifier");
-    sessionStorage.removeItem("qb-verifier");
+    let oldProof;
+    try {
+      oldProof = sessionStorage.getItem("qb-verifier");
+      sessionStorage.removeItem("qb-verifier");
+    } catch { /* The embedded sign-in also works when session storage is disabled. */ }
     if (oldProof) {
-      try { await exchange(legacyCode,oldProof); return; } catch { /* Fall through to the embedded form. */ }
+      try { await exchange(legacyCode,oldProof,fragment.get("remember")==="1"); return; } catch { /* Recheck the session after a failed handoff. */ }
     }
   }
-  await openForm();
+  await restoreAccount();
 }
 init().catch(()=>showError("无法加载登录表单，请重新连接。"));
 
@@ -3670,7 +3848,7 @@ let state = null,
   filterBot = '',
   positionBot = '',
   selected = null;
-let mode = 'history',
+let mode = cloudView ? 'live' : 'history',
   range = 'review',
   scanMinutes = 60,
   entryModel = 'adaptive_short',
@@ -3858,7 +4036,7 @@ function controlBar() {
   $('live').disabled = !state || busy;
   $('protectedLedger').href = protectedLive ? '/protection' : 'http://127.0.0.1:8782/';
   $('archiveUpgrade').hidden = !state || location.port === '8776' || protectedLive;
-  if (state) {
+  if (state && !cloudView) {
     const note = archive
       ? '共用 1,000 U，按历史时钟回放新挂牌、能源金属与 HYPE 的净值和成交。'
       : live
@@ -3987,7 +4165,7 @@ function renderAccount() {
     text(id, isSigned ? sign(v) : fmt(v));
     if (isSigned) color($(id), v);
   }
-  text('clockLabel', (state?.mode === 'live' ? '行情时钟' : '回放时钟') + ' · UTC+8');
+  text('clockLabel', (cloudView || state?.mode === 'live' ? '行情时钟' : '回放时钟') + ' · UTC+8');
   text('clock', beijingTime(state?.clock));
   text('source', '数据源 · ' + (state?.source || '等待连接'));
   text('heartbeat', '最近心跳 · ' + beijingTime(state?.heartbeat) + ' UTC+8');
@@ -4377,7 +4555,7 @@ function renderEvents(forceFirst = false) {
   visibleEventNodes = nextNodes;
   if (!rows.length) {
     const empty = list.firstElementChild?.matches('p.empty') ? list.firstElementChild : el('p', 'empty');
-    setText(empty, state?.status === 'ready' ? '启动模拟后显示各阶段事件' : '当前筛选下暂无事件');
+    setText(empty, !cloudView && state?.status === 'ready' ? '启动模拟后显示各阶段事件' : '当前筛选下暂无事件');
     if (empty.parentElement !== list) list.replaceChildren(empty);
   } else {
     while (before) {
@@ -4433,6 +4611,7 @@ function resetScans() {
   $('scanNext').disabled = true;
 }
 async function openScanTrace(row) {
+  const epoch = pollEpoch;
   filterChange(bots[row.bot] ? row.bot : '', 'Scanner');
   const local = events.findLast((e) => tid(e) === String(row.trace) && stageOf(e) === 'Scanner');
   if (local) {
@@ -4440,6 +4619,7 @@ async function openScanTrace(row) {
     renderEvents();
   }
   const records = await loadTrace({ trace: row.trace }, true);
+  if (epoch !== pollEpoch) return;
   if (!records?.length && !local) {
     if ($('scanPanel').open) {
       text('scanMsg', '此合约在当前时钟尚无可读取的关联事件。');
@@ -4803,7 +4983,7 @@ function clearEvents() {
   paintHandoffs(performance.now());
 }
 function apply(s, force) {
-  if (!s || typeof s !== 'object' || !('generation' in s)) throw Error('响应缺少模拟状态');
+  if (!s || typeof s !== 'object' || !('generation' in s)) throw Error('响应缺少工作台状态');
   const initial = !state;
   const restart = !initial && (generation !== s.generation || Number(s.cursor)<after ||
     s.account?.initial!==state.account?.initial || s.mode!==state.mode || s.range!==state.range ||
@@ -4881,7 +5061,7 @@ async function read(force = false) {
     if (!r.ok) throw Error('HTTP ' + r.status);
     const body = await r.json();
     if (request !== requestNumber) return;
-    if (cloudView && (body.environment || 'test') !== cloudDesk.environment()) throw Error('服务返回的账户环境与所选账户不符');
+    if (cloudView && body.environment !== cloudDesk.environment()) throw Error('服务返回的账户环境与所选账户不符');
     apply(body, force);
   } catch (err) {
     if (request !== requestNumber) return;
