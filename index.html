@@ -1494,6 +1494,9 @@ footer {
 #historyFilters{margin-top:13px}#historyFilters .seg button{padding:4px 10px}
 #historyStatus,#historyNotes{margin:9px 0 0}#historyStatus.is-error,#historyNotes.is-partial{color:#dfbb90}
 #historyRows small{display:block;color:var(--muted);font:11px/1.5 'Microsoft YaHei',sans-serif}
+#openOrders{scroll-margin-top:16px;margin-bottom:15px}#openOrders [hidden]{display:none}
+#openOrdersStatus{margin:6px 0 0}#openOrdersStatus.is-error{color:#dfbb90}
+#openOrdersRows small{display:block;color:var(--muted);font:11px/1.5 'Microsoft YaHei',sans-serif}
 #historyPager{margin-top:10px}#historyTable:focus-visible{outline:2px solid var(--lime);outline-offset:2px}
 </style></head><body>
 <div id="gate">
@@ -1523,7 +1526,7 @@ footer {
           ><i class="logo" aria-hidden="true"><b></b><b></b><b></b><b></b></i>QuantBot</a
         >
         <nav aria-label="工作台导航">
-          <a href="#flow">工作流</a><a href="#account">账户</a><a href="#positions">持仓</a
+          <a href="#openOrders">挂单</a><a href="#flow">工作流</a><a href="#account">账户</a><a href="#positions">持仓</a
           ><a href="#positionHistory">历史持仓</a><a href="#trace">日志</a>
         </nav>
         <div class="owner-buttons">
@@ -1580,7 +1583,26 @@ footer {
       </nav>
       <a id="archiveUpgrade" class="alert" href="http://127.0.0.1:8776/" target="_blank" rel="noopener" hidden>打开带保护单的工作台 ↗</a>
       <div id="errorBox" class="alert" role="status" hidden></div>
-      <section class="panel workflow" id="flow">
+      <section id="openOrders" class="panel pos" aria-labelledby="openOrdersTitle">
+  <div class="panel-title">
+    <h2 id="openOrdersTitle">当前挂单</h2><span class="count" id="openOrdersCount" hidden></span>
+    <span id="openOrdersAccount" class="rightmuted"></span>
+    <button type="button" id="refreshOpenOrders" class="minor" aria-label="刷新当前挂单">刷新</button>
+  </div>
+  <p id="openOrdersStatus" class="scan-cadence" role="status"></p>
+  <div class="table-scroll" tabindex="0" role="region" aria-label="币安未完成委托" id="openOrdersTable" hidden>
+    <table>
+      <thead><tr>
+        <th scope="col">合约</th><th scope="col">方向</th><th scope="col">委托类型</th>
+        <th scope="col">委托价</th><th scope="col">触发价</th><th scope="col">委托数量</th>
+        <th scope="col">已成交</th><th scope="col">状态</th><th scope="col">委托时间 · UTC+8</th>
+      </tr></thead>
+      <tbody id="openOrdersRows"></tbody>
+    </table>
+  </div>
+</section>
+
+<section class="panel workflow" id="flow">
         <div class="workflow-head">
           <div class="panel-title">
             <i class="workflow-glyph" aria-hidden="true">⌘</i>
@@ -3247,11 +3269,10 @@ function attachPositionHistory() {
   const size = 12;
   const format = new Intl.NumberFormat("en-US", {maximumSignificantDigits:12});
   const daysButtons = [...document.querySelectorAll("[data-history-days]")];
-  let days = 7, page = 0, records = [], revision = 0, inFlight = false, pending;
+  let days = 7, page = 0, records = [], revision = 0;
 
   function clear() {
     revision++;
-    pending = null;
     records = [];
     page = 0;
     el("historyRows").replaceChildren();
@@ -3326,29 +3347,20 @@ function attachPositionHistory() {
     el("historyAccount").textContent = accountLabel()+" · 币安 USDT 永续 · 含手动成交";
     el("positionHistory").setAttribute("aria-busy","true");
     const loading = "正在读取"+accountLabel()+"近 "+days+" 天的平仓记录…";
-    el("historyStatus").textContent = inFlight ? "等待前一次查询完成 · "+accountLabel()+"近 "+days+" 天" : loading;
-    pending = {id:revision,account,session,symbol,query,loading};
-    if (inFlight) return;
-    inFlight = true;
-    try {
-      // An aborted HTTP request can still hold the server's single Binance history slot.
-      // Let the running request finish. Only the newest pending filter will query next.
-      while (pending) {
-        const next = pending;
-        pending = null;
-        el("historyStatus").textContent = next.loading;
-        await requestHistory(next);
-      }
-    } finally {
-      inFlight = false;
-    }
+    el("historyStatus").textContent = privateReadCount ? "等待前一次查询完成 · "+accountLabel()+"近 "+days+" 天" : loading;
+    const id = revision;
+    return queuePrivateRead(()=>{
+      if (id !== revision || account !== environment || session !== activeSession) return;
+      el("historyStatus").textContent = loading;
+      return requestHistory({id,account,session,symbol,query});
+    });
   }
 
   async function requestHistory({id,account,session,symbol,query}) {
     const current = () => id===revision && account===environment && session===activeSession;
     try {
       const response = await protectedFetch("position-history",{
-        method:"POST",body:JSON.stringify(query)
+        method:"POST",body:JSON.stringify(query),signal:AbortSignal.timeout(60000)
       });
       if (!current()) return;
       if (!response.ok) {
@@ -3404,6 +3416,123 @@ function attachPositionHistory() {
   return {load, reset};
 }
 
+function attachOpenOrders() {
+  const panel = el("openOrders"), status = el("openOrdersStatus"), refresh = el("refreshOpenOrders");
+  const table = el("openOrdersTable"), rows = el("openOrdersRows"), count = el("openOrdersCount");
+  let revision = 0;
+
+  function reset() {
+    revision++;
+    rows.replaceChildren();
+    table.hidden = count.hidden = true;
+    status.textContent = "";
+    status.classList.remove("is-error");
+    el("openOrdersAccount").textContent = accountLabel();
+    refresh.disabled = false;
+    panel.setAttribute("aria-busy","false");
+  }
+
+  function decimal(value, hideZero = false) {
+    if (value == null || value === "") return "—";
+    const raw = String(value);
+    if (hideZero && /^0+(\.0+)?$/.test(raw)) return "—";
+    return raw.includes(".") ? raw.replace(/(\.\d*?)0+$/, "$1").replace(/\.$/,"") : raw;
+  }
+
+  function renderRow(order) {
+    const tr = document.createElement("tr");
+    const cell = value => { const td = tr.insertCell(); td.textContent = value; return td; };
+    const buy = order.side === "BUY";
+    const side = ({BUY:"买入",SELL:"卖出"})[order.side] || order.side;
+    const action = order.position_side === "LONG" ? (buy ? "买入开多" : "卖出平多") :
+      order.position_side === "SHORT" ? (buy ? "买入平空" : "卖出开空") : side;
+    const type = ({LIMIT:"限价",MARKET:"市价",STOP:"止损限价",STOP_MARKET:"止损市价",
+      TAKE_PROFIT:"止盈限价",TAKE_PROFIT_MARKET:"止盈市价",TRAILING_STOP_MARKET:"追踪止损"})[order.type] || order.type;
+    const state = ({NEW:"待成交",PARTIALLY_FILLED:"部分成交",WORKING:"执行中",TRIGGERING:"触发中",
+      TRIGGERED:"已触发",PENDING_NEW:"待确认"})[order.status] || order.status;
+    cell(order.symbol);
+    const direction = cell(action);
+    direction.className = buy ? "positive" : "negative";
+    if (order.reduce_only && !order.close_position) direction.append(note("只减仓"));
+    cell(type).append(note(order.kind === "algo" ? "条件单" : "普通单"));
+    cell(decimal(order.price,true));
+    const trigger = cell(decimal(order.trigger_price,true));
+    const reference = ({MARK_PRICE:"标记价格",CONTRACT_PRICE:"合约成交价"})[order.working_type] || order.working_type;
+    if (order.kind === "algo" && reference) trigger.append(note(reference));
+    if (order.type === "TRAILING_STOP_MARKET") {
+      if (order.activation_price && decimal(order.activation_price,true) !== "—")
+        trigger.append(note("激活价 "+decimal(order.activation_price)));
+      if (order.callback_rate) trigger.append(note("回调 "+decimal(order.callback_rate)+"%"));
+    }
+    cell(order.close_position ? "全部平仓" : decimal(order.quantity));
+    cell(decimal(order.executed));
+    cell(order.kind === "algo" && order.status === "NEW" ? "等待触发" : state);
+    cell(beijingTime(order.created_ms));
+    return tr;
+  }
+
+  function note(text) {
+    const label = document.createElement("small");
+    label.textContent = text;
+    return label;
+  }
+
+  function load() {
+    reset();
+    const id = revision, account = environment, session = activeSession;
+    const current = () => revision === id && environment === account && activeSession === session;
+    refresh.disabled = true;
+    panel.setAttribute("aria-busy","true");
+    status.textContent = privateReadCount ? "等待前一次账户查询完成…" : "正在查询币安挂单…";
+    return queuePrivateRead(async ()=>{
+      if (!current()) return;
+      status.textContent = "正在查询币安挂单…";
+      try {
+        const read = () => protectedFetch("open-orders?environment="+account,{signal:AbortSignal.timeout(60000)});
+        let response = await read();
+        if (!current()) return;
+        if (response.status === 429 && (await response.json().catch(()=>null))?.code === "query_busy") {
+          if (!current()) return;
+          status.textContent = "账户查询服务正在使用，稍后重试…";
+          await new Promise(resolve=>setTimeout(resolve,1200));
+          if (!current()) return;
+          response = await read();
+          if (!current()) return;
+        }
+        if (!response.ok) {
+          if (response.status === 429) throw Error("查询繁忙或受到限频，请稍后刷新。");
+          throw Error("暂时无法读取币安挂单，请重新刷新。");
+        }
+        const data = await response.json();
+        if (!current()) return;
+        if (data.environment !== account || !Array.isArray(data.orders) || !(data.asof_ms > 0))
+          throw Error("挂单快照不完整，请重新刷新。");
+        const orders = data.orders;
+        rows.replaceChildren(...orders.map(renderRow));
+        count.textContent = String(orders.length);
+        count.hidden = false;
+        table.hidden = !orders.length;
+        const regular = orders.filter(row=>row.kind === "regular").length;
+        const summary = orders.length ? "普通单 "+regular+" 笔 · 条件单 "+(orders.length-regular)+" 笔" :
+          "暂无普通挂单或条件单";
+        status.textContent = summary+" · 更新于 "+beijingTime(data.asof_ms)+" UTC+8";
+      } catch (error) {
+        if (!current()) return;
+        status.classList.add("is-error");
+        status.textContent = error instanceof TypeError || error.name === "TimeoutError"
+          ? "连接失败或查询超时，请重新刷新。" : error.message;
+      } finally {
+        if (current()) {
+          panel.setAttribute("aria-busy","false");
+          refresh.disabled = false;
+        }
+      }
+    });
+  }
+  refresh.onclick = load;
+  return {load, reset};
+}
+
 const apiOrigin = "https://16.179.108.195";
 const el = id => document.getElementById(id);
 let activeSession = null;
@@ -3411,8 +3540,21 @@ const encode64 = bytes => btoa(String.fromCharCode(...bytes)).replaceAll("+","-"
 
 let verifier = "";
 let monitoring = false;
-let environment = "live", refreshAccount, positionHistory;
+let environment = "live", refreshAccount, positionHistory, openOrders;
 const accountLabel = () => environment === "live" ? "正式盘" : "模拟盘";
+
+// History and outstanding orders share one signed-read slot on the server.
+let privateReadTail = Promise.resolve(), privateReadCount = 0;
+function queuePrivateRead(read) {
+  privateReadCount++;
+  const next = privateReadTail.then(read);
+  privateReadTail = next.catch(()=>{}).finally(()=>{privateReadCount--;});
+  return next;
+}
+function loadPrivatePanels() {
+  openOrders.load();
+  positionHistory.load();
+}
 
 function initWorkflow() {
   const stages = [
@@ -3567,7 +3709,7 @@ function showAccount(defaultLive = true) {
       confirmedGates.clear();
       selectAccount("live", true);
     }
-    else positionHistory.load();
+    else loadPrivatePanels();
     return;
   }
   el("workbench-root").append(el("paper-view").content.cloneNode(true));
@@ -3580,9 +3722,11 @@ function showAccount(defaultLive = true) {
   }
   showAccountLabels();
   positionHistory=attachPositionHistory();
-  positionHistory.load();
+  openOrders=attachOpenOrders();
+  loadPrivatePanels();
   el("protectedLedger").onclick=event=>{event.preventDefault();openLedger();};
   el("signout").onclick = async ()=>{
+    openOrders.reset();
     positionHistory.reset();
     try {
       const r = await protectedFetch("logout",{method:"POST"});
@@ -3623,7 +3767,7 @@ function selectAccount(next, refresh = false){
   latestState=null;
   showAccountLabels();
   positionHistory.reset();
-  positionHistory.load();
+  loadPrivatePanels();
   const toggle=el("demo-toggle");
   toggle.disabled=true;
   toggle.setAttribute("aria-checked","false");
