@@ -1451,9 +1451,9 @@ footer {
         </select></label>
         <label id="speedBox">回放速度<select id="speed" aria-label="回放速度"></select></label>
         <div class="seg" role="group" aria-label="币安账户">
-        <button type="button" data-environment="test" aria-pressed="true">模拟盘</button>
-        <button type="button" data-environment="live" aria-pressed="false">正式盘</button></div>
-        <button type="button" class="minor" id="demo-toggle" role="switch" aria-checked="false" disabled>正在读取开关</button><div class="play">
+        <button type="button" data-environment="live" aria-pressed="true">正式盘</button>
+        <button type="button" data-environment="test" aria-pressed="false">模拟盘</button></div>
+        <button type="button" class="minor" id="demo-toggle" role="switch" aria-checked="false" disabled>正式盘交易系统 · 正在读取开关</button><div class="play">
           <span id="status" class="state">连接中</span
           ><button id="primary" class="primary" disabled>启动</button
           ><button id="reset" class="minor" disabled>重置</button>
@@ -3297,7 +3297,7 @@ const encode64 = bytes => btoa(String.fromCharCode(...bytes)).replaceAll("+","-"
 
 let verifier = "";
 let monitoring = false;
-let environment = "test", refreshAccount, positionHistory;
+let environment = "live", refreshAccount, positionHistory;
 const accountLabel = () => environment === "live" ? "正式盘" : "模拟盘";
 
 function initWorkflow() {
@@ -3472,7 +3472,7 @@ function selectAccount(next){
   const toggle=el("demo-toggle");
   toggle.disabled=true;
   toggle.setAttribute("aria-checked","false");
-  toggle.textContent="正在读取"+accountLabel()+"开关";
+  toggle.textContent=accountLabel()+"交易系统 · 正在读取开关";
   toggle.title="";
   el("gate-reason").textContent="";
   el("switch-message").textContent="";
@@ -3568,7 +3568,7 @@ function renderAccountSnapshot(s){
   const blocked = environment==="live" && !gate.enabled ? d.entry_block_reason || (d.status!=="running" ? "正式盘执行器尚未就绪" : "") : "";
   toggle.disabled=Boolean(blocked) || pendingGates.has(environment);
   toggle.setAttribute("aria-checked",String(gate.enabled));
-  toggle.textContent=accountLabel()+"新开仓 · "+(gate.enabled?"已开启":"已暂停");
+  toggle.textContent=accountLabel()+"交易系统 · 自动开仓"+(gate.enabled?"已开启":"已暂停");
   toggle.title=blocked;
   el("gate-reason").textContent=blocked;
   const age=Date.now()-d.asof;
@@ -3589,6 +3589,7 @@ async function toggleEntry(){
   const account=environment,b=el("demo-toggle");
   if (b.disabled || pendingGates.has(account) || !latestState) return;
   const next=b.getAttribute("aria-checked")!=="true";
+  if (next && account==="live" && !window.confirm("开启正式盘自动开仓？策略将使用币安正式账户资金提交真实订单。")) return;
   pendingGates.add(account); b.disabled=true;
   try{
     const r=await protectedFetch(account==="live"?"live-entry":"demo-entry",{method:"POST",body:JSON.stringify({enabled:next}),signal:AbortSignal.timeout(20000)});
