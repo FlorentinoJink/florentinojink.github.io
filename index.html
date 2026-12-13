@@ -1348,6 +1348,9 @@ footer {
 .map-tabs{display:flex;gap:3px;padding:3px;border:1px solid var(--stroke);border-radius:6px;background:var(--bg)}
 .map-tabs button{padding:5px 10px;border-radius:3px;color:var(--muted);background:transparent;font-size:12px}
 .map-tabs [aria-pressed=true]{background:#2b3435;color:var(--ink)}
+#hype-desk{margin-bottom:11px}#hype-desk .bookhead i{background:var(--teal)}
+#hype-desk a{margin-left:auto;font-size:12px;color:var(--soft)}
+#hype-desk .bookmeta{display:block}
 .map-board{flex:1;display:flex;align-items:center;padding:clamp(24px,3.8vw,58px) clamp(20px,2.6vw,48px);background-color:#101418;background-image:radial-gradient(#394248 1px,transparent 1px);background-size:16px 16px}
 .node-map{--gx:clamp(18px,2.3vw,38px);--gy:42px;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:var(--gy) var(--gx);width:100%}
 .map-node{position:relative;display:flex;flex-direction:column;gap:8px;align-items:flex-start;text-align:left;border:1px solid #394247;border-radius:7px;background:#192025;padding:13px 12px;min-width:0;isolation:isolate}
@@ -1513,9 +1516,23 @@ footer {
     </section>
   </main>
 </div><div id="workbench-root" hidden></div>
+<template id="hype-card">
+  <section id="hype-desk" class="book" aria-label="HYPE 独立执行器" hidden>
+    <div class="bookhead"><i></i><strong>HYPE · 独立执行器</strong><a href="#openOrders">查看挂单 ↓</a></div>
+    <div class="bookstats">
+      <span><small>参考买价</small><strong id="hype-bid">—</strong></span>
+      <span><small>策略持仓量</small><strong id="hype-held">—</strong></span>
+    </div>
+    <small class="bookmeta" id="hype-observation"></small>
+  </section>
+</template>
 <template id="stage-map"><section class="access-map" aria-label="策略工作流">
       <div class="map-head"><div class="panel-title"><i class="workflow-glyph" aria-hidden="true">⌘</i><h2>策略工作流</h2></div>
-        <div class="map-tabs" role="group" aria-label="交易体系"><button type="button" data-book="crypto" aria-pressed="true">加密永续</button><button type="button" data-book="commodity" aria-pressed="false">能源与金属</button></div></div>
+        <div class="map-tabs" role="group" aria-label="交易体系">
+          <button type="button" data-book="crypto" aria-pressed="true">加密永续</button>
+          <button type="button" data-book="hype" aria-pressed="false" hidden>HYPE</button>
+          <button type="button" data-book="commodity" aria-pressed="false" hidden>能源与金属</button>
+        </div></div>
       <div class="map-board"><div class="node-map" id="gate-nodes" aria-label="选择节点查看输入输出"></div></div>
       <div class="map-details" aria-live="polite"><strong id="gate-stage"></strong><dl><dt>输入</dt><dd id="gate-input"></dd><dt>输出</dt><dd id="gate-output"></dd><dt>最近记录</dt><dd id="stage-activity">等待读取</dd></dl></div>
     </section></template>
@@ -3568,13 +3585,20 @@ function initWorkflow() {
   const common = [
     ["策略信号、可用保证金和当前持仓","符合仓位预算的委托"],
     ["策略委托、合约规格和币安公开行情","对应账户的成交、撤单及保护单记录"],
-    ["两个体系的持仓、成交、资金费和费用","账户净值、已用保证金和可用余额"],
+    ["所选账户的持仓、成交、资金费和费用","账户净值、已用保证金和可用余额"],
   ];
   const descriptions = {
     crypto:[
       ["币安 USDT 永续合约目录、上市时间和行情","本轮符合扫描条件的加密合约"],
-      ["新挂牌合约行情、HYPE 已收盘的 15 分钟 K 线","新挂牌因子、HYPE 限价买单参考价"],
+      ["新挂牌合约行情、资金费与风险距离","参与本轮筛选的新挂牌因子"],
       ["候选信号及策略筛选条件","入场意向或跳过原因"], ...common],
+    hype:[
+      ["HYPEUSDT 合约行情和指数价格","已收盘的 15 分钟合约 K 线和 1 分钟指数 K 线"],
+      ["上一根 15 分钟 K 线的开高低收均价","下移 2% 得到参考买价"],
+      ["参考买价、盘口卖价、持仓及冷却状态","本时段的限价买入意向或跳过"],
+      ["指数跌幅、共享风险额度和可用保证金","逐仓委托数量、保护止损和预定追加金额"],
+      ["限价委托和成交回报","未成交委托到期撤销，成交后核验止损及逐仓追加"],
+      common[2]],
     commodity:[
       ["币安永续合约目录、能源与金属合约分类","本轮可观察的商品合约"],
       ["商品合约的历史日线与价格数据","供商品策略使用的方向信号"],
@@ -3604,30 +3628,63 @@ function initWorkflow() {
       wire.textContent = {east:"›",west:"‹",south:"⌄"}[line];
       button.append(wire);
     }
-    button.onclick = ()=>{selected=i; render();};
+    button.onclick = ()=>{selected=i; render(latestState);};
     return button;
   });
   const tabs = [...document.querySelectorAll("[data-book]")];
-  function render() {
+  function render(state) {
+    const split = separateHype(state);
+    if ((book==="commodity" && split) || (book==="hype" && !split)) book="crypto";
+    for (const tab of tabs) {
+      if (tab.dataset.book==="crypto") tab.textContent=split ? "新挂牌" : "加密永续";
+      if (tab.dataset.book==="commodity") tab.hidden=!state || split;
+      if (tab.dataset.book==="hype") tab.hidden=!split;
+    }
     tabs.forEach(tab=>tab.setAttribute("aria-pressed",String(tab.dataset.book===book)));
     buttons.forEach((button,i)=>button.setAttribute("aria-pressed",String(i===selected)));
     el("gate-stage").textContent = stages[selected][0]+" · "+stages[selected][1];
     [el("gate-input").textContent,el("gate-output").textContent] = descriptions[book][selected];
-    if (latestState && paintMap) paintMap(latestState);
-  }
-  tabs.forEach(tab=>tab.onclick=()=>{book=tab.dataset.book; render();});
-  el("gate-nodes").replaceChildren(...buttons);
-  render();
-  return state=>{
+    if (!state) return;
     const stage = stages[selected][0];
     const latest = state.stages?.[book+"|"+stage]?.latest;
-    const orders = state.demo.recent.filter(r=>r.book===book || (book==="crypto" && ["mature","hype"].includes(r.book)));
-    const row = orders[0];
+    const row = state.demo.recent.find(r=>r.book===book || (!split && book==="crypto" && ["mature","hype"].includes(r.book)));
     let value = latest ? [latest.symbol,latest.message].filter(Boolean).join(" · ") : "本次监控尚无此节点事件";
-    if (stage==="Executor") value = row ? [row.symbol, row.order_id ? "币安订单 "+row.order_id : "委托意向", row.note || row.phase].join(" · ") : "尚无该体系的币安"+accountLabel()+"委托";
+    if (book==="hype") {
+      const quote = state.demo.hype;
+      if (stage==="Scanner") value=hypeObservation(state);
+      if (stage==="Analyst" && level(quote?.bid)) value=(level(quote.reference) ? "均价 "+level(quote.reference)+" · " : "")+"参考买价 "+level(quote.bid)+" USDT · "+hypeObservation(state);
+      if (stage==="Brain" && quote?.note) value=quote.note;
+      if (stage==="Risk" && level(quote?.tier)) value="报价预算 "+level(100*quote.tier)+"% · "+hypeObservation(state);
+    }
+    if (stage==="Executor") value = row ? [row.symbol, row.order_id ? "币安订单 "+row.order_id : "委托意向", row.note || phases[row.phase] || row.phase].join(" · ") : "当前账户近期无该策略执行记录";
     if (stage==="Ledger") value = state.demo.asof ? "币安"+accountLabel()+"权益 "+state.account.equity.toFixed(2)+" USDT · 可用 "+state.account.available.toFixed(2)+" USDT" : "等待币安账户";
     el("stage-activity").textContent=value;
-  };
+  }
+  tabs.forEach(tab=>tab.onclick=()=>{book=tab.dataset.book; render(latestState);});
+  el("gate-nodes").replaceChildren(...buttons);
+  render();
+  return render;
+}
+
+function separateHype(s) {
+  return s?.strategy_books?.includes("crypto") && !s.strategy_books.includes("commodity");
+}
+
+function hypeObservation(s) {
+  const at = Number(s.demo.hype?.last_ok);
+  if (at>0) return "报价观测 "+beijingTime(at)+" UTC+8";
+  const row = s.demo.recent.find(r=>r.book==="hype");
+  if (row) return "最近执行 · "+(phases[row.phase] || row.phase)+(row.updated ? " · "+beijingTime(row.updated)+" UTC+8" : "");
+  return "等待报价记录，挂单请查看币安委托";
+}
+
+function renderHype(s) {
+  el("hype-desk").hidden=!separateHype(s);
+  if (el("hype-desk").hidden) return;
+  const position = s.positions?.find(p=>p.sleeve==="hype" || p.bot==="hype");
+  el("hype-held").textContent = s.demo.asof && Array.isArray(s.positions) ? (level(position?.qty) || "0") : "—";
+  el("hype-bid").textContent = level(s.demo.hype?.bid) || "—";
+  el("hype-observation").textContent = hypeObservation(s);
 }
 
 async function openForm(mode="login") {
@@ -3715,6 +3772,7 @@ function showAccount(defaultLive = true) {
   el("workbench-root").append(el("paper-view").content.cloneNode(true));
   el("password-link").onclick = ()=>openForm("password");
   el("map-details").append(el("stage-map").content.cloneNode(true));
+  el("books").after(el("hype-card").content.cloneNode(true));
   paintMap=initWorkflow();
   el("demo-toggle").onclick=toggleEntry;
   for (const button of document.querySelectorAll("[data-environment]")) {
@@ -3765,6 +3823,7 @@ function selectAccount(next, refresh = false){
   if (!["test","live"].includes(next) || (next===environment && !refresh)) return;
   environment=next;
   latestState=null;
+  el("hype-desk").hidden=true;
   showAccountLabels();
   positionHistory.reset();
   loadPrivatePanels();
@@ -3852,6 +3911,7 @@ function describeExitPlan(row, isIntent=false){
 function renderAccountSnapshot(s){
   latestState=s;
   paintMap(s);
+  renderHype(s);
   if (s.environment === "live") {
     const a = s.account || {};
     const notes = [];
@@ -3878,7 +3938,8 @@ function renderAccountSnapshot(s){
   el("exchangeHealth").textContent=[d.error,d.asof?"币安账户更新 "+beijingTime(d.asof).slice(11,19)+" UTC+8":"尚无账户快照",age>60000?"账户数据待更新":""].filter(Boolean).join(" · ");
   el("exchangeRows").replaceChildren(...d.recent.map(r=>{
     const tr=document.createElement("tr");
-    const bookName={crypto:"加密 · 新挂牌",mature:"成熟币 · 已停开",hype:"加密 · HYPE",commodity:"能源与金属"}[r.book] || r.book;
+    const bookName={crypto:"加密 · 新挂牌",mature:"成熟币 · 已停开",hype:"加密 · HYPE",
+      commodity:separateHype(s) ? "能源与金属 · 已停开" : "能源与金属"}[r.book] || r.book;
     const fields=[r.order_id||"—",r.symbol,bookName,phases[r.phase]||r.phase,r.filled??"—",r.stop??"—",describeExitPlan(r,true).text,r.note||"—"];
     for (const v of fields) tr.insertCell().textContent=v;
     tr.cells[6].className="exit-plan-cell";
@@ -3964,7 +4025,8 @@ init().catch(()=>showError("无法加载登录表单，请重新连接。"));
 function watchAccount(cloudDesk,fetch){
 'use strict';
 const cloudView = typeof cloudDesk !== 'undefined';
-const archiveLabel = '新挂牌、能源金属与 HYPE';
+const localCryptoArchive = s => !cloudView && s?.mode === 'history' && s?.range === 'crypto_only_floor2';
+const archiveLabel = key => key === 'crypto_only_floor2' ? '新挂牌与 HYPE' : '新挂牌、能源金属与 HYPE';
 const $ = (id) => document.getElementById(id);
 const stages = [
   ['Scanner', '扫描', '◎', '#84b9f2'],
@@ -4071,6 +4133,20 @@ function stageOf(e) {
 function botOf(e) {
   return e.bot || '';
 }
+function cryptoOnly(s) {
+  return s?.mode === 'live' && s.strategy_books?.includes('crypto') && !s.strategy_books.includes('commodity');
+}
+function positionBook(p) {
+  if (p.sleeve === 'commodity') return 'commodity';
+  return p.sleeve === 'hype' || p.bot === 'hype' ? 'crypto' : p.bot;
+}
+function positionLabel(p) {
+  if (p.sleeve === 'mature') return cloudView ? '成熟币 · 存量仓位' : '加密 · 成熟币';
+  if (p.sleeve === 'hype' || p.bot === 'hype') return '加密 · HYPE';
+  const book = positionBook(p);
+  if (book === 'commodity' && cryptoOnly(state)) return '能源与金属 · 存量仓位';
+  return bots[book] || book;
+}
 function tid(e) {
   const trace = e?.trace;
   return trace && typeof trace === 'object' ? JSON.stringify(trace) : String(trace ?? '');
@@ -4101,7 +4177,7 @@ function activeScanMinutes(s) {
 const entryVariants = {
   adaptive_short: {
     label: '1小时 · 空单动态减仓',
-    rule: '加密合约每小时扫描。风控根据补充信号、近期已平仓空单和 BTC 相对强弱限制新空单的预算，叠加时取较低上限。商品沿用相关敞口减仓。',
+    rule: '加密合约每小时扫描。风控根据补充信号、近期已平仓空单和 BTC 相对强弱限制新空单的预算，叠加时取较低上限。',
   },
   commodity_overlap: {
     label: '1小时 · 资金费筛选 + 商品相关性减仓',
@@ -4164,9 +4240,9 @@ function controlBar() {
   toggle('live', mode === 'live');
   $('rangeBox').hidden = mode === 'live';
   $('speedBox').hidden = mode === 'live';
-  $('responseModelBox').hidden = archive || !state?.response_models;
+  $('responseModelBox').hidden = archive || live || !state?.response_models;
   $('earningsPanel').hidden = !state?.strategy_books?.includes('equity');
-  $('researchLinks').hidden = cloudView || !state?.research_reference;
+  $('researchLinks').hidden = cloudView || live || !state?.research_reference;
   const report = archive ? selectedRange : null;
   $('referenceReport').href = report?.report_url || state?.optimization_baseline_url || '/research/17039/';
   text('referenceReport', (report?.label || state?.optimization_baseline_label || '研究基准') + ' · 回放报告 ↗');
@@ -4174,15 +4250,16 @@ function controlBar() {
   $('responseModel').value = responseModel;
   $('responseModel').disabled = live || busy || archive;
   const choices = live && protectedLive ? strategyChoices(state).filter(([key]) => key === 'adaptive_short') : strategyChoices(state);
-  setOptions($('scanMinutes'), archive ? [['adaptive_short', archiveLabel]] : choices, entryModel);
+  setOptions($('scanMinutes'), archive ? [['adaptive_short', archiveLabel(range)]] : choices, entryModel);
   for (const option of $('scanMinutes').options) option.disabled = !Object.hasOwn(entryVariants, option.value);
   $('scanMinutes').disabled = busy || live || archive || choices.length < 2;
   $('live').disabled = !state || busy;
   $('protectedLedger').href = protectedLive ? '/protection' : 'http://127.0.0.1:8782/';
   $('archiveUpgrade').hidden = !state || location.port === '8776' || protectedLive;
   if (state && !cloudView) {
+    if ($('exchangePanel')) $('exchangePanel').hidden = localCryptoArchive(state);
     const note = archive
-      ? '共用 1,000 U，按历史时钟回放新挂牌、能源金属与 HYPE 的净值和成交。'
+      ? '共用 1,000 U，按历史时钟回放' + archiveLabel(range) + ' 的净值和成交。'
       : live
       ? (protectedLive
         ? '实时模拟账户运行空单动态减仓策略。策略和保护单撮合独立运行。'
@@ -4314,7 +4391,8 @@ function renderAccount() {
   text('source', '数据源 · ' + (state?.source || '等待连接'));
   text('heartbeat', '最近心跳 · ' + beijingTime(state?.heartbeat) + ' UTC+8');
   const supportedBooks = state?.strategy_books || Object.keys(state?.books || {});
-  text('bookCount', supportedBooks.length ? supportedBooks.length + ' 个体系' : '');
+  text('bookCount', localCryptoArchive(state) ? '加密合约 · 2 路策略' :
+    supportedBooks.length ? supportedBooks.length + ' 个体系' : '');
   for (const [id, name] of Object.entries(bots)) {
     const a = state?.books?.[id] || {},
       scan = state?.scan_stats?.[id] || {};
@@ -4344,7 +4422,7 @@ function renderAccount() {
         fmt(scan.fills, 0),
     );
   }
-  const all = state?.positions || [], pos = positionBot ? all.filter((p) => p.bot === positionBot) : all;
+  const all = state?.positions || [], pos = positionBot ? all.filter((p) => positionBook(p) === positionBot) : all;
   text('posCount', positionBot ? pos.length + ' / ' + all.length : pos.length);
   const protectedLive = state?.exit_monitor_mode === 'protected_live';
   const accountTime = a.valuation_ms ?? state?.account_asof_ms;
@@ -4373,7 +4451,7 @@ function renderAccount() {
     const exchangePrice = v => finite(v) ? price(v) : p.guards_checked === true ? '未见挂单' : '未核实';
     const parts = [
       p.symbol,
-      p.sleeve === 'mature' ? (cloudView ? '成熟币 · 存量仓位' : '加密 · 成熟币') : p.sleeve === 'hype' ? '加密 · HYPE' : bots[p.bot] || p.bot,
+      positionLabel(p),
       long ? '多' : '空',
       ...(cloudView ? [plan.text] : []),
       fmt(p.qty, Math.abs(p.qty) < 1 ? 6 : 3),
@@ -5138,6 +5216,13 @@ function apply(s, force) {
     clearEvents();
     generation = s.generation;
   }
+  // A hidden commodity filter from an archive must not suppress live rows.
+  if (s.strategy_books) {
+    const unavailable = id => Object.hasOwn(bots, id) && !s.strategy_books.includes(id);
+    if (unavailable(positionBot)) positionBot = '';
+    if (unavailable(filterBot)) filterBot = $('botFilter').value = '';
+    if (unavailable($('scanFilter').value)) $('scanFilter').value = 'all';
+  }
   if (!interacting && (initial || restart || s.mode !== state?.mode)) {
     mode = s.mode || 'history';
     range = typeof s.range === 'string' ? s.range : range;
@@ -5180,11 +5265,13 @@ function apply(s, force) {
   const variant = entryVariants[activeEntryModel(s)];
   const cadence = variant?.rule ?? ([15, 60].includes(Number(s.scan_minutes))
     ? '加密合约每 ' + scanLabel(activeScanMinutes(s)) + ' 检查入场信号。' : '旧服务未报告加密扫描周期。');
-  text('scanCadence', cadence + (cloudView ? 'HYPE 每 15 分钟更新限价参考。' : '') +
+  const goods = cryptoOnly(s) ? '' :
+    (variant === entryVariants.adaptive_short ? '商品沿用相关敞口减仓。' : '') +
     '能源与金属合约在每日收盘后（北京时间 08:00）判断。' +
-    (s.response_model === 'commodity_half' ? '能源金属入场时复核最近一小时的量价，确认偏弱时将新单风险预算减半。' : ''));
+    (s.response_model === 'commodity_half' ? '能源金属入场时复核最近一小时的量价，确认偏弱时将新单风险预算减半。' : '');
+  text('scanCadence', cadence + (cloudView ? 'HYPE 由独立执行器每 15 分钟更新限价参考。' : '') + goods);
   if (s.history_archive) {
-    text('scanScope', '定版归档回放');
+    text('scanScope', localCryptoArchive(s) ? '双策略归档回放' : '定版归档回放');
     text('scanCadence', s.coverage_note || '只统计归档中可复核的观察记录。');
   }
   if (initial || restart) resetScans();
